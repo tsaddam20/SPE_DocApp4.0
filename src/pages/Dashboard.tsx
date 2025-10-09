@@ -34,13 +34,31 @@ export const Dashboard = () => {
       const graphApi = new GraphApiService(response.accessToken);
       const containers = await graphApi.listContainers();
       setCases(containers);
-    } catch (error) {
+    } catch (error: any) {
       console.error("Failed to load cases:", error);
-      toast({
-        variant: "destructive",
-        title: "Error",
-        description: "Failed to load legal cases",
-      });
+      
+      // Check for consent required error
+      if (error?.errorCode === "consent_required" || 
+          error?.message?.includes("AADSTS65001") ||
+          error?.message?.includes("has not consented")) {
+        toast({
+          variant: "destructive",
+          title: "Admin Consent Required",
+          description: "An administrator must grant consent to this application before you can access containers. Please contact your IT administrator.",
+        });
+      } else if (error?.response?.status === 403) {
+        toast({
+          variant: "destructive",
+          title: "Access Denied",
+          description: "You may need a OneDrive license or container permissions to view cases. Please contact your administrator.",
+        });
+      } else {
+        toast({
+          variant: "destructive",
+          title: "Error",
+          description: "Failed to load legal cases. Please try again.",
+        });
+      }
     } finally {
       setLoading(false);
     }
@@ -78,13 +96,25 @@ export const Dashboard = () => {
       setDialogOpen(false);
       setNewCase({ name: "", description: "" });
       loadCases();
-    } catch (error) {
+    } catch (error: any) {
       console.error("Failed to create case:", error);
-      toast({
-        variant: "destructive",
-        title: "Error",
-        description: "Failed to create legal case",
-      });
+      
+      // Check for consent required error
+      if (error?.errorCode === "consent_required" || 
+          error?.message?.includes("AADSTS65001") ||
+          error?.message?.includes("has not consented")) {
+        toast({
+          variant: "destructive",
+          title: "Admin Consent Required",
+          description: "An administrator must grant consent before you can create cases.",
+        });
+      } else {
+        toast({
+          variant: "destructive",
+          title: "Error",
+          description: "Failed to create legal case. Please try again.",
+        });
+      }
     } finally {
       setCreating(false);
     }
