@@ -14,7 +14,7 @@ export const msalConfig: Configuration = {
 };
 
 export const loginRequest: PopupRequest = {
-  scopes: [],
+  scopes: ["https://graph.microsoft.com/.default"],
 };
 
 export const graphScopes = {
