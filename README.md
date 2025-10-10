@@ -142,7 +142,6 @@ npm run lint         # Run ESLint
 Required Microsoft Graph API permissions:
 
 ```yaml
-Delegated Permissions:
   - FileStorageContainer.Selected
   - Files.ReadWrite.All
   - User.Read
