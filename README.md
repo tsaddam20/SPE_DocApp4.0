@@ -178,7 +178,6 @@ Delegated Permissions:
 
 ### Documentation
 - **Setup Guide**: See installation instructions above
-- **Migration Guide**: `TENANT_MIGRATION_GUIDE.md`
 - **Environment Template**: `.env.template`
 
 ### Troubleshooting
