@@ -1,28 +1,17 @@
-# ShareP## Key Features
+# SharePoint Embedded Document Managament App Key Features
 
 - **Container Management** - Create, manage, and organize document containers
--## Tenant Migration**Advanced Permissions** - Reader, Writer, Manager, and Owner roles with inheritance
+- **Advanced Permissions** - Reader, Writer, Manager, and Owner roles with inheritance
 - **File Operations** - Upload, download, preview, rename, and organize files
 - **Search & Navigation** - Debounced search with breadcrumb navigation
 - **Collaboration** - Real-time permission management and user access control
 - **Tenant Migration** - Zero-code migration between Microsoft 365 tenants
 - **Responsive Design** - Modern UI built with Tailwind CSS and Radix UIdded Document Management
 
-A production-ready React application for enterprise document management using SharePoint Embedded containers with advanced role-based access control and seamless tenant migration support.
-
 ## Overview
 
 Modern document management solution built on Microsoft SharePoint Embedded, providing secure container-based file storage with granular permissions, real-time collaboration, and enterprise-grade security.
 
-## Key Features
-
-- ** Container Management** - Create, manage, and organize document containers
-- ** Advanced Permissions** - Reader, Writer, Manager, and Owner roles with inheritance
-- ** File Operations** - Upload, download, preview, rename, and organize files
-- ** Search & Navigation** - Debounced search with breadcrumb navigation
-- ** Collaboration** - Real-time permission management and user access control
-- ** Tenant Migration** - Zero-code migration between Microsoft 365 tenants
-- ** Responsive Design** - Modern UI built with Tailwind CSS and Radix UI
 
 ## Quick Start
 
@@ -105,21 +94,6 @@ src/
 - **Production Logging** - Centralized logging with monitoring hooks
 - **Secure Token Management** - Automatic token refresh and storage
 
-## Tenant Migration
-
-Migrate between Microsoft 365 tenants with minimal configuration changes:
-
-### Migration Requirements
-1. Azure AD app registration in target tenant
-2. SharePoint Embedded container type in target tenant
-3. Admin consent for required permissions
-
-### Migration Process
-1. Update three environment variables in `.env`
-2. Deploy application to target environment
-3. No code changes required
-
-See `TENANT_MIGRATION_GUIDE.md` for detailed instructions.
 
 ## Production Deployment
 
