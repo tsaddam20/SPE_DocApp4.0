@@ -1,8 +1,47 @@
-# Welcome to your Lovable project
+# SharePoint Embedded Document Management Application
 
-## Project info
+A modern React application for managing legal documents using SharePoint Embedded containers with role-based access control.
 
-**URL**: https://lovable.dev/projects/8bbc55c1-5771-4d3f-aa0f-5d15f17b59c0
+## 🚀 Quick Start
+
+### Prerequisites
+- Node.js & npm installed
+- Azure AD app registration with SharePoint Embedded
+- SharePoint Embedded container type created
+- Admin consent granted for required permissions
+
+### Environment Setup
+1. Copy `.env.example` to `.env`
+2. Update with your tenant values:
+   ```bash
+   VITE_CLIENT_ID=your-client-id
+   VITE_TENANT_ID=your-tenant-id
+   VITE_CONTAINER_TYPE_ID=your-container-type-id
+   ```
+
+### Development
+```bash
+npm install
+npm run dev
+```
+
+## 📁 Project Structure
+
+### Key Files
+- `src/config/msal.ts` - Authentication configuration
+- `src/config/spe.ts` - SharePoint Embedded configuration
+- `src/services/graphApi.ts` - Microsoft Graph API service
+- `AUTHENTICATION_GUIDE.md` - Detailed authentication documentation
+- `ADMIN_CONSENT_GUIDE.md` - Admin consent setup guide
+- `TENANT_MIGRATION_GUIDE.md` - Tenant migration instructions
+
+## 🔄 Tenant Migration
+
+For platform teams migrating this application to a different tenant:
+
+1. **See**: `TENANT_MIGRATION_GUIDE.md` for detailed instructions
+2. **Use**: `.env.template` for configuration template
+3. **Follow**: `MIGRATION_TESTING_CHECKLIST.md` for verification
 
 ## How can I edit this code?
 

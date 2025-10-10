@@ -1,36 +1,69 @@
 import { useMsal } from "@azure/msal-react";
+import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { LogOut, Scale } from "lucide-react";
+import { LogOut } from "lucide-react";
+import { logger } from "@/lib/logger";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
 export const Header = () => {
   const { instance, accounts } = useMsal();
+  const navigate = useNavigate();
 
-  const handleLogout = () => {
-    localStorage.clear();
-    instance.logoutPopup();
+  const handleLogout = async () => {
+    try {
+      localStorage.clear();
+      sessionStorage.clear();
+      await instance.logoutRedirect({
+        postLogoutRedirectUri: "/",
+      });
+    } catch (error) {
+      logger.error("Logout failed", error);
+    }
   };
 
   const userEmail = accounts[0]?.username;
+  const userName = accounts[0]?.name || userEmail?.split("@")[0] || "User";
 
   return (
-    <header className="border-b bg-card shadow-sm sticky top-0 z-50">
+    <header className="border-b bg-white shadow-sm sticky top-0 z-50">
       <div className="container mx-auto px-6 py-4 flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <Scale className="h-7 w-7 text-primary" />
-          <h1 className="text-2xl font-semibold text-foreground">Contoso Legal</h1>
-        </div>
-        
-        <div className="flex items-center gap-4">
-          {userEmail && (
-            <span className="text-sm text-muted-foreground hidden sm:inline">
-              {userEmail}
-            </span>
-          )}
-          <Button variant="outline" size="sm" onClick={handleLogout}>
-            <LogOut className="h-4 w-4 mr-2" />
-            Logout
-          </Button>
-        </div>
+        <h1
+          className="text-xl font-semibold text-gray-900 cursor-pointer hover:text-primary transition-colors"
+          onClick={() => navigate("/dashboard")}
+        >
+          Document Management App
+        </h1>
+
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="ghost" className="flex items-center gap-3 hover:bg-gray-100">
+              <span className="text-sm text-gray-700 hidden sm:inline">{userEmail}</span>
+              <div className="h-8 w-8 rounded-full bg-primary flex items-center justify-center text-white font-medium">
+                {userName.charAt(0).toUpperCase()}
+              </div>
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-56">
+            <DropdownMenuLabel>
+              <div className="flex flex-col space-y-1">
+                <p className="text-sm font-medium">{userName}</p>
+                <p className="text-xs text-muted-foreground">{userEmail}</p>
+              </div>
+            </DropdownMenuLabel>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onClick={handleLogout}>
+              <LogOut className="h-4 w-4 mr-2" />
+              Logout
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
     </header>
   );

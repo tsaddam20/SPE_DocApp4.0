@@ -2,18 +2,18 @@ import { useMsal } from "@azure/msal-react";
 import { loginRequest } from "@/config/msal";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Scale } from "lucide-react";
 import { Footer } from "@/components/Footer";
 import { toast } from "@/hooks/use-toast";
+import { logger } from "@/lib/logger";
 
 export const Login = () => {
   const { instance } = useMsal();
 
   const handleLogin = async () => {
     try {
-      await instance.loginPopup(loginRequest);
+      await instance.loginRedirect(loginRequest);
     } catch (error) {
-      console.error("Login failed:", error);
+      logger.error("Login failed", error);
       toast({
         variant: "destructive",
         title: "Login Failed",
@@ -23,30 +23,29 @@ export const Login = () => {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-gradient-to-br from-background via-accent/30 to-background">
+    <div className="min-h-screen flex flex-col bg-gray-50">
       <div className="flex-1 flex items-center justify-center px-6 py-12">
-        <Card className="w-full max-w-md shadow-lg">
-          <CardHeader className="text-center space-y-4">
-            <div className="mx-auto w-16 h-16 bg-primary/10 rounded-2xl flex items-center justify-center">
-              <Scale className="h-9 w-9 text-primary" />
-            </div>
+        <Card className="w-full max-w-md shadow-xl border-0">
+          <CardHeader className="text-center space-y-6 pt-8">
             <div>
-              <CardTitle className="text-3xl font-semibold">Contoso Legal</CardTitle>
-              <CardDescription className="mt-2 text-base">
-                Manage your legal cases and documents securely
+              <CardTitle className="text-2xl font-semibold text-gray-900">
+                Document Management App
+              </CardTitle>
+              <CardDescription className="mt-3 text-base text-gray-600">
+                Manage your documents and files securely with SharePoint Embedded
               </CardDescription>
             </div>
           </CardHeader>
-          <CardContent className="space-y-6">
-            <Button 
-              onClick={handleLogin} 
-              className="w-full h-12 text-base"
+          <CardContent className="space-y-6 px-8 pb-8">
+            <Button
+              onClick={handleLogin}
+              className="w-full h-11 text-base font-medium"
               size="lg"
             >
-              Sign in with Microsoft
+              Sign in
             </Button>
-            <p className="text-xs text-center text-muted-foreground">
-              Use your organizational account to access your legal cases
+            <p className="text-sm text-center text-gray-500">
+              Use your organizational account to access your containers
             </p>
           </CardContent>
         </Card>
