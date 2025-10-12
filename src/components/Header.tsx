@@ -1,8 +1,9 @@
 import { useMsal } from "@azure/msal-react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { LogOut } from "lucide-react";
+import { LogOut, Loader2 } from "lucide-react";
 import { logger } from "@/lib/logger";
+import { useState } from "react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -15,16 +16,26 @@ import {
 export const Header = () => {
   const { instance, accounts } = useMsal();
   const navigate = useNavigate();
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
 
   const handleLogout = async () => {
     try {
-      localStorage.clear();
-      sessionStorage.clear();
+      setIsLoggingOut(true);
+      const account = accounts[0];
+
+      // Microsoft recommended approach: Use logoutRedirect
+      // This clears both local cache AND server session
       await instance.logoutRedirect({
-        postLogoutRedirectUri: "/",
+        account: account,
+        postLogoutRedirectUri: window.location.origin,
       });
     } catch (error) {
       logger.error("Logout failed", error);
+      setIsLoggingOut(false);
+      // Fallback: clear cache and redirect
+      localStorage.clear();
+      sessionStorage.clear();
+      window.location.href = "/";
     }
   };
 
@@ -42,8 +53,8 @@ export const Header = () => {
         </h1>
 
         <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="ghost" className="flex items-center gap-3 hover:bg-gray-100">
+          <DropdownMenuTrigger asChild disabled={isLoggingOut}>
+            <Button variant="ghost" className="flex items-center gap-3 hover:bg-gray-100" disabled={isLoggingOut}>
               <span className="text-sm text-gray-700 hidden sm:inline">{userEmail}</span>
               <div className="h-8 w-8 rounded-full bg-primary flex items-center justify-center text-white font-medium">
                 {userName.charAt(0).toUpperCase()}
@@ -58,9 +69,18 @@ export const Header = () => {
               </div>
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={handleLogout}>
-              <LogOut className="h-4 w-4 mr-2" />
-              Logout
+            <DropdownMenuItem onClick={handleLogout} disabled={isLoggingOut}>
+              {isLoggingOut ? (
+                <>
+                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                  Logging out...
+                </>
+              ) : (
+                <>
+                  <LogOut className="h-4 w-4 mr-2" />
+                  Logout
+                </>
+              )}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>

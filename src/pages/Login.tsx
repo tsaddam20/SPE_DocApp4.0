@@ -5,15 +5,20 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Footer } from "@/components/Footer";
 import { toast } from "@/hooks/use-toast";
 import { logger } from "@/lib/logger";
+import { useState } from "react";
+import { Loader2 } from "lucide-react";
 
 export const Login = () => {
   const { instance } = useMsal();
+  const [isLoggingIn, setIsLoggingIn] = useState(false);
 
   const handleLogin = async () => {
     try {
+      setIsLoggingIn(true);
       await instance.loginRedirect(loginRequest);
     } catch (error) {
       logger.error("Login failed", error);
+      setIsLoggingIn(false);
       toast({
         variant: "destructive",
         title: "Login Failed",
@@ -41,11 +46,19 @@ export const Login = () => {
               onClick={handleLogin}
               className="w-full h-11 text-base font-medium"
               size="lg"
+              disabled={isLoggingIn}
             >
-              Sign in
+              {isLoggingIn ? (
+                <>
+                  <Loader2 className="mr-2 h-5 w-5 animate-spin" />
+                  Signing in...
+                </>
+              ) : (
+                "Sign in"
+              )}
             </Button>
             <p className="text-sm text-center text-gray-500">
-              Use your organizational account to access your containers
+
             </p>
           </CardContent>
         </Card>

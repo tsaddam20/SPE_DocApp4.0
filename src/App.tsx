@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, lazy, Suspense } from "react";
 import { MsalProvider } from "@azure/msal-react";
 import { PublicClientApplication } from "@azure/msal-browser";
 import { msalConfig } from "@/config/msal";
@@ -11,9 +11,11 @@ import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { AlertCircle } from "lucide-react";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
-import Index from "./pages/Index";
-import ContainerBrowser from "./pages/ContainerBrowser";
-import NotFound from "./pages/NotFound";
+
+// Lazy load page components for code splitting
+const Index = lazy(() => import("./pages/Index"));
+const ContainerBrowser = lazy(() => import("./pages/ContainerBrowser"));
+const NotFound = lazy(() => import("./pages/NotFound"));
 
 // Configure TanStack Query with sensible defaults
 const queryClient = new QueryClient({
@@ -34,9 +36,19 @@ const App = () => {
   const configValidation = validateConfig();
 
   useEffect(() => {
-    msalInstance.initialize().then(() => {
-      setInitialized(true);
-    });
+    const initializeMsal = async () => {
+      try {
+        await msalInstance.initialize();
+        // Handle redirect promise to complete login/logout flow
+        await msalInstance.handleRedirectPromise();
+        setInitialized(true);
+      } catch (error) {
+        console.error("MSAL initialization failed:", error);
+        setInitialized(true); // Set initialized even on error to show login page
+      }
+    };
+
+    initializeMsal();
   }, []);
 
   // Show configuration error if env vars are missing
@@ -94,13 +106,22 @@ const App = () => {
             <Toaster />
             <Sonner />
             <BrowserRouter>
-              <Routes>
-                <Route path="/" element={<Index />} />
-                <Route path="/dashboard" element={<Index />} />
-                <Route path="/container/:containerId" element={<ContainerBrowser />} />
-                {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
-                <Route path="*" element={<NotFound />} />
-              </Routes>
+              <Suspense fallback={
+                <div className="flex items-center justify-center min-h-screen bg-background">
+                  <div className="text-center">
+                    <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4"></div>
+                    <p className="text-muted-foreground">Loading...</p>
+                  </div>
+                </div>
+              }>
+                <Routes>
+                  <Route path="/" element={<Index />} />
+                  <Route path="/dashboard" element={<Index />} />
+                  <Route path="/container/:containerId" element={<ContainerBrowser />} />
+                  {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
+                  <Route path="*" element={<NotFound />} />
+                </Routes>
+              </Suspense>
             </BrowserRouter>
           </TooltipProvider>
         </QueryClientProvider>
