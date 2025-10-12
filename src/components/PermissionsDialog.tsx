@@ -453,6 +453,7 @@ export const PermissionsDialog = ({
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     className="pl-9"
+                    autoComplete="off"
                   />
                 </div>
                 <Select value={roleFilter} onValueChange={setRoleFilter}>
@@ -672,6 +673,7 @@ export const PermissionsDialog = ({
                         value={newUserEmail}
                         onChange={(e) => setNewUserEmail(e.target.value)}
                         disabled={adding}
+                        autoComplete="off"
                       />
                     </div>
                     <div className="space-y-2">

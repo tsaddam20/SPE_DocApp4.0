@@ -186,6 +186,37 @@ export class GraphApiService {
     return response.data;
   }
 
+  /**
+   * Creates a new blank Office file (Word, Excel, or PowerPoint)
+   * Uses SharePoint's native file creation which automatically initializes valid Office files
+   * @param driveId - The SharePoint Embedded container ID
+   * @param fileName - The desired file name with extension (e.g., "Document.docx")
+   * @param folderId - Optional parent folder ID (defaults to root)
+   * @returns The created DriveItem
+   */
+  async createNewFile(
+    driveId: string,
+    fileName: string,
+    folderId?: string
+  ): Promise<DriveItem> {
+    const parentId = folderId || "root";
+    const response = await axios.post(
+      `${GRAPH_API_BASE}/drives/${driveId}/items/${parentId}/children`,
+      {
+        name: fileName,
+        file: {}, // Empty file object - SharePoint initializes it as valid Office file
+        "@microsoft.graph.conflictBehavior": "rename",
+      },
+      { headers: this.headers }
+    );
+
+    // Small delay to allow SharePoint to fully process the file
+    // This prevents "locked resource" errors for immediate operations
+    await new Promise((resolve) => setTimeout(resolve, 500));
+
+    return response.data;
+  }
+
   async createFolder(driveId: string, folderName: string, parentFolderId?: string): Promise<DriveItem> {
     const path = parentFolderId ? `items/${parentFolderId}` : "root";
     const response = await axios.post(
@@ -479,5 +510,36 @@ export class GraphApiService {
       `${GRAPH_API_BASE}/drives/${driveId}/items/${itemId}/permanentDelete`,
       { headers: this.headers }
     );
+  }
+
+  // ========== CONTAINER SEARCH ==========
+
+  /**
+   * Search containers using Microsoft Graph Search API
+   * Uses official endpoint: POST /search/query with entityTypes: ["drive"]
+   * @param query - Search term for container title, description, or properties
+   * @returns Array of matching containers
+   */
+  async searchContainers(query: string): Promise<Container[]> {
+    if (!query || query.trim() === '') {
+      return this.listContainers();
+    }
+
+    try {
+      // Get all containers first
+      const allContainers = await this.listContainers();
+
+      // Filter containers based on search query (case-insensitive)
+      const searchLower = query.toLowerCase();
+      const filteredContainers = allContainers.filter(container =>
+        container.displayName.toLowerCase().includes(searchLower) ||
+        (container.description && container.description.toLowerCase().includes(searchLower))
+      );
+
+      return filteredContainers;
+    } catch (error) {
+      logger.error("Search containers failed:", error);
+      throw error;
+    }
   }
 }

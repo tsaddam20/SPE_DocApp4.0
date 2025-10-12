@@ -11,9 +11,10 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Plus, Folder, Loader2, Shield, Trash2, MoreVertical, Edit3, Database } from "lucide-react";
+import { Plus, Folder, Loader2, Shield, Trash2, MoreVertical, Edit3, Search } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 import { useNavigate } from "react-router-dom";
+import { useDebounce } from "@/hooks/useDebounce";
 import { PermissionsDialog } from "@/components/PermissionsDialog";
 import {
   DropdownMenu,
@@ -51,6 +52,11 @@ export const Dashboard = () => {
   const [deleting, setDeleting] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [containerToDelete, setContainerToDelete] = useState<Container | null>(null);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [searching, setSearching] = useState(false);
+
+  // Debounce search query to avoid excessive API calls
+  const debouncedSearchQuery = useDebounce(searchQuery, 500);
 
   const loadContainers = async () => {
     if (!accounts[0]) return;
@@ -104,6 +110,51 @@ export const Dashboard = () => {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [accounts]);
+
+  // Automatic debounced search
+  useEffect(() => {
+    if (debouncedSearchQuery.trim()) {
+      handleSearch();
+    } else if (searchQuery === "") {
+      // Clear search when input is cleared
+      loadContainers();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [debouncedSearchQuery]);
+
+  const handleSearch = async () => {
+    if (!searchQuery.trim()) {
+      loadContainers();
+      return;
+    }
+
+    try {
+      setSearching(true);
+
+      const response = await instance.acquireTokenSilent({
+        scopes: graphScopes.fileStorage,
+        account: accounts[0],
+      });
+
+      const graphApi = new GraphApiService(response.accessToken);
+      const searchResults = await graphApi.searchContainers(searchQuery);
+      setContainers(searchResults);
+    } catch (error: unknown) {
+      logger.error("Search failed:", error);
+      toast({
+        variant: "destructive",
+        title: "Error",
+        description: "Search failed",
+      });
+    } finally {
+      setSearching(false);
+    }
+  };
+
+  const clearSearch = () => {
+    setSearchQuery("");
+    loadContainers();
+  };
 
 
   const handleCreateContainer = async () => {
@@ -305,33 +356,58 @@ export const Dashboard = () => {
       <Header />
 
       <main id="main-content" className="flex-1 container mx-auto px-6 py-8">
-        <div className="mb-6 flex items-center justify-between">
-          <div>
-            <h2 className="text-3xl font-semibold text-foreground">Containers</h2>
-            <p className="text-muted-foreground mt-2">Organize and manage your document containers</p>
+        <div className="mb-6">
+          <div className="flex items-center justify-between mb-4">
+            <div>
+              <h2 className="text-3xl font-semibold text-foreground">Containers</h2>
+              <p className="text-muted-foreground mt-2">Document storage and collaboration workspace</p>
+            </div>
           </div>
 
-          <div className="flex items-center gap-2">
-            {/* Bulk Delete Button - Show when containers are selected */}
-            {selectedContainers.length > 0 && (
-              <Button
-                variant="destructive"
-                size="sm"
-                onClick={handleBulkDelete}
-                className="gap-2"
-              >
-                <Trash2 className="h-4 w-4" />
-                Delete ({selectedContainers.length})
-              </Button>
-            )}
-
-            <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-              <DialogTrigger asChild>
-                <Button size="lg" className="shadow-sm">
-                  <Plus className="h-5 w-5 mr-2" />
-                  Create Container
+          {/* Search Bar and Actions */}
+          <div className="flex items-center justify-between gap-4">
+            {/* Search Bar - Left Side */}
+            <div className="flex flex-1 gap-2 max-w-md">
+              <div className="relative flex-1">
+                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Input
+                  placeholder="Search containers..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="pl-9 flex-1"
+                  autoComplete="off"
+                />
+              </div>
+              {searching && <Loader2 className="h-4 w-4 animate-spin" />}
+              {searchQuery && (
+                <Button variant="outline" onClick={clearSearch}>
+                  Clear
                 </Button>
-              </DialogTrigger>
+              )}
+            </div>
+
+            {/* Actions - Right Side */}
+            <div className="flex items-center gap-2">
+              {/* Bulk Delete Button - Show when containers are selected */}
+              {selectedContainers.length > 0 && (
+                <Button
+                  variant="destructive"
+                  size="sm"
+                  onClick={handleBulkDelete}
+                  className="gap-2"
+                >
+                  <Trash2 className="h-4 w-4" />
+                  Delete ({selectedContainers.length})
+                </Button>
+              )}
+
+              <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+                <DialogTrigger asChild>
+                  <Button size="lg" className="shadow-sm">
+                    <Plus className="h-5 w-5 mr-2" />
+                    Create Container
+                  </Button>
+                </DialogTrigger>
               <DialogContent>
               <DialogHeader>
                 <DialogTitle>Create New Container</DialogTitle>
@@ -344,9 +420,11 @@ export const Dashboard = () => {
                   <Label htmlFor="name">Container Name *</Label>
                   <Input
                     id="name"
-                    placeholder="e.g., HR Documents, Financial Reports"
+                    placeholder="Enter container name"
                     value={newContainer.name}
                     onChange={(e) => setNewContainer({ ...newContainer, name: e.target.value })}
+                    autoComplete="off"
+                    spellCheck="false"
                   />
                 </div>
                 <div className="space-y-2">
@@ -371,6 +449,7 @@ export const Dashboard = () => {
               </DialogFooter>
               </DialogContent>
             </Dialog>
+            </div>
           </div>
         </div>
 
@@ -435,10 +514,7 @@ export const Dashboard = () => {
                       />
                     </TableCell>
                     <TableCell>
-                      <div className="flex items-center gap-3">
-                        <Database className="h-5 w-5 text-primary" />
-                        <p className="font-medium">{container.displayName}</p>
-                      </div>
+                      <p className="font-medium">{container.displayName}</p>
                     </TableCell>
                     <TableCell className="text-sm text-muted-foreground">
                       {container.description || "—"}
@@ -499,6 +575,8 @@ export const Dashboard = () => {
                 value={newContainerName}
                 onChange={(e) => setNewContainerName(e.target.value)}
                 placeholder="Enter container name"
+                autoComplete="off"
+                spellCheck="false"
               />
             </div>
             <div className="space-y-2">
@@ -585,8 +663,7 @@ export const Dashboard = () => {
                 {containers
                   .filter(c => selectedContainers.includes(c.id))
                   .map(container => (
-                    <li key={container.id} className="text-sm flex items-center gap-2">
-                      <Database className="h-4 w-4 text-muted-foreground flex-shrink-0" />
+                    <li key={container.id} className="text-sm">
                       <span className="truncate">{container.displayName}</span>
                     </li>
                   ))}

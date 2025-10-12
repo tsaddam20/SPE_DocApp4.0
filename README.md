@@ -1,162 +1,140 @@
-# SharePoint Embedded Document Managament App Key Features
+# SharePoint Embedded Document Management App
 
-- **Container Management** - Create, manage, and organize document containers
-- **Advanced Permissions** - Reader, Writer, Manager, and Owner roles with inheritance
-- **File Operations** - Upload, download, preview, rename, and organize files
-- **Search & Navigation** - Debounced search with breadcrumb navigation
-- **Collaboration** - Real-time permission management and user access control
-- **Tenant Migration** - Zero-code migration between Microsoft 365 tenants
-- **Responsive Design** - Modern UI built with Tailwind CSS and Radix UIdded Document Management
+A modern document management application built with SharePoint Embedded for secure, container-based file storage.
 
-## Overview
+## Tech Stack
 
-Modern document management solution built on Microsoft SharePoint Embedded, providing secure container-based file storage with granular permissions, real-time collaboration, and enterprise-grade security.
+### Frontend
+- **React** 18.3.1 with TypeScript
+- **Vite** - Build tool
+- **Tailwind CSS** + **Radix UI** - Styling and components
+- **TanStack Query** - Data fetching and caching
 
+### Backend/API
+- **Microsoft Graph API** - SharePoint Embedded operations
+- **Azure AD** - Authentication and authorization
+
+### Authentication
+- **MSAL.js** 4.x - Microsoft Authentication Library
+- **OAuth 2.0 PKCE** flow (no client secrets needed)
 
 ## Quick Start
 
 ### Prerequisites
-
-- **Node.js 18+** and npm
-- **Azure AD Application** with SharePoint Embedded permissions
-- **SharePoint Embedded Container Type** configured
-- **Admin Consent** granted for required Graph API permissions
+- Node.js 18+ and npm
+- Azure AD Application with SharePoint Embedded permissions
+- SharePoint Embedded Container Type configured
 
 ### Installation
 
 ```bash
-# Clone the repository
-git clone https://github.com/tsaddam20/SPE_DocApp.git
-cd SPE_DocApp
-
 # Install dependencies
 npm install
 
-# Configure environment
+# Configure environment variables
 cp .env.example .env
-# Edit .env with your tenant configuration
+# Edit .env with your credentials
 
 # Start development server
 npm run dev
 ```
 
-### Environment Configuration
+### Environment Variables
 
-```bash
-# Required environment variables
+Create a `.env` file in the root directory:
+
+```env
 VITE_CLIENT_ID=your-azure-app-client-id
 VITE_TENANT_ID=your-microsoft-365-tenant-id
-VITE_CONTAINER_TYPE_ID=your-sharepoint-embedded-container-type-id
+VITE_CONTAINER_TYPE_ID=your-container-type-id
 ```
 
-## Architecture
-
-### Technology Stack
-
-- **Frontend**: React 18.3.1 + TypeScript 5.8.3
-- **Build Tool**: Vite 5.4.19 for optimized production builds
-- **Authentication**: MSAL.js with OAuth 2.0 PKCE flow
-- **API Integration**: Microsoft Graph API for SharePoint Embedded
-- **State Management**: TanStack Query for efficient API state management
-- **UI Framework**: Tailwind CSS + Radix UI components
-- **Error Handling**: React Error Boundaries with centralized logging
-
-### Project Structure
+## Project Structure
 
 ```
 src/
-├── components/          # Reusable UI components
-│   ├── ErrorBoundary.tsx    # Error boundary for crash prevention
-│   ├── PermissionsDialog.tsx # Advanced permission management
-│   └── ui/              # Shadcn UI components
-├── config/              # Application configuration
-│   ├── msal.ts          # Authentication configuration
-│   └── spe.ts           # SharePoint Embedded settings
-├── hooks/               # Custom React hooks
-│   ├── useDebounce.ts   # Debounced search optimization
-│   └── useGraphApiService.ts # Graph API integration
-├── lib/                 # Utility libraries
-│   ├── logger.ts        # Production-ready logging
-│   └── utils.ts         # Common utilities
-├── pages/               # Application pages
-│   ├── Dashboard.tsx    # Container management dashboard
-│   └── ContainerBrowser.tsx # File browser and operations
-└── services/            # API services
-    └── graphApi.ts      # Microsoft Graph API client
+├── components/
+│   ├── ui/                    # Reusable UI components (ShadcnUI)
+│   ├── ErrorBoundary.tsx      # Error handling
+│   ├── Header.tsx             # Navigation header
+│   ├── Footer.tsx             # Footer
+│   └── PermissionsDialog.tsx  # Permission management
+│
+├── config/
+│   ├── msal.ts               # Authentication configuration
+│   └── spe.ts                # SharePoint Embedded settings
+│
+├── hooks/
+│   ├── useDebounce.ts        # Debounce hook for search
+│   └── use-toast.ts          # Toast notifications
+│
+├── lib/
+│   ├── logger.ts             # Centralized logging
+│   └── utils.ts              # Utility functions
+│
+├── pages/
+│   ├── Login.tsx             # Login page
+│   ├── Dashboard.tsx         # Container management
+│   ├── ContainerBrowser.tsx  # File browser
+│   └── NotFound.tsx          # 404 page
+│
+├── services/
+│   └── graphApi.ts           # Microsoft Graph API client
+│
+├── App.tsx                   # Main app component
+└── main.tsx                  # Entry point
 ```
 
-## Security & Compliance
+## Key Features
 
-- **OAuth 2.0 PKCE Flow** - No client secrets required for SPA
-- **Role-Based Access Control** - Granular permissions at container and file level
-- **Environment Validation** - Built-in configuration validation
-- **Error Boundaries** - Prevents application crashes
-- **Production Logging** - Centralized logging with monitoring hooks
-- **Secure Token Management** - Automatic token refresh and storage
+- **Container Management** - Create and manage document containers
+- **File Operations** - Upload, download, preview, rename, delete
+- **Permissions** - Granular access control (Reader, Writer, Manager, Owner)
+- **Search** - Real-time search with debouncing
+- **Office Integration** - Open files in Office Web Apps
+- **Responsive Design** - Works on desktop and mobile
 
-
-## Production Deployment
-
-### Build for Production
+## Available Scripts
 
 ```bash
-# Create optimized production build
-npm run build
-
-# Preview production build locally
-npm run preview
-```
-
-### Deployment Options
-
-- **Static Hosting**: Deploy `dist/` folder to any static hosting service
-- **CDN**: Upload to Azure Static Web Apps, Netlify, or Vercel
-- **Enterprise**: Host on internal web servers with proper SPA routing
-
-### Performance Metrics
-
-- **Bundle Size**: 774KB (223KB gzipped)
-- **Build Time**: ~12 seconds
-- **Load Time**: <2 seconds on modern connections
-
-## Development
-
-### Available Scripts
-
-```bash
-npm run dev          # Start development server
+npm run dev          # Start development server (http://localhost:5173)
 npm run build        # Build for production
 npm run preview      # Preview production build
 npm run lint         # Run ESLint
 ```
 
-### Code Quality
+## Required Azure Permissions
 
-- **TypeScript** for type safety
-- **ESLint** for code quality
-- **Error Boundaries** for runtime safety
-- **Production Logging** for monitoring
+Your Azure AD App needs these Microsoft Graph API permissions:
+- `FileStorageContainer.Selected` - Manage containers
+- `Files.ReadWrite.All` - Read/write files
 
-## API Permissions
+**Note:** Admin consent is required for these permissions.
 
-Required Microsoft Graph API permissions:
+## Production Build
 
-```yaml
-  - FileStorageContainer.Selected
-  - Files.ReadWrite.All
-  - User.Read
+```bash
+# Create optimized build
+npm run build
+
+# Output will be in /dist folder
+# Deploy /dist to any static hosting service
 ```
 
-## Support
+## Common Issues
 
-### Documentation
-- **Setup Guide**: See installation instructions above
-- **Environment Template**: `.env.template`
+### Authentication Error
+- Verify `VITE_CLIENT_ID` and `VITE_TENANT_ID` are correct
+- Ensure admin consent is granted
+- Check redirect URIs in Azure AD app registration
 
-### Troubleshooting
-- Verify environment variables are correctly configured
-- Ensure admin consent is granted for all required permissions
-- Check Azure AD app registration has correct redirect URIs
-- Confirm SharePoint Embedded container type is properly configured
+### Container Not Found
+- Verify `VITE_CONTAINER_TYPE_ID` is correct
+- Ensure SharePoint Embedded is properly configured
 
-**Built with Microsoft SharePoint Embedded** | **Production Ready** | **Enterprise Security**
+### Build Errors
+- Delete `node_modules` and `package-lock.json`
+- Run `npm install` again
+- Clear Vite cache: `rm -rf node_modules/.vite`
+
+
