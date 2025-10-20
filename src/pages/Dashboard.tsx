@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useMsal } from "@azure/msal-react";
 import { GraphApiService, Container } from "@/services/graphApi";
 import { graphScopes } from "@/config/msal";
@@ -58,7 +58,7 @@ export const Dashboard = () => {
   // Debounce search query to avoid excessive API calls
   const debouncedSearchQuery = useDebounce(searchQuery, 500);
 
-  const loadContainers = async () => {
+  const loadContainers = useCallback(async () => {
     if (!accounts[0]) return;
 
     try {
@@ -102,27 +102,15 @@ export const Dashboard = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [accounts, instance]);
 
   useEffect(() => {
     if (accounts[0]) {
       loadContainers();
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [accounts]);
+  }, [accounts, loadContainers]);
 
-  // Automatic debounced search
-  useEffect(() => {
-    if (debouncedSearchQuery.trim()) {
-      handleSearch();
-    } else if (searchQuery === "") {
-      // Clear search when input is cleared
-      loadContainers();
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [debouncedSearchQuery]);
-
-  const handleSearch = async () => {
+  const handleSearch = useCallback(async () => {
     if (!searchQuery.trim()) {
       loadContainers();
       return;
@@ -149,7 +137,17 @@ export const Dashboard = () => {
     } finally {
       setSearching(false);
     }
-  };
+  }, [searchQuery, loadContainers, instance, accounts]);
+
+  // Automatic debounced search
+  useEffect(() => {
+    if (debouncedSearchQuery.trim()) {
+      handleSearch();
+    } else if (searchQuery === "") {
+      // Clear search when input is cleared
+      loadContainers();
+    }
+  }, [debouncedSearchQuery, searchQuery, handleSearch, loadContainers]);
 
   const clearSearch = () => {
     setSearchQuery("");
@@ -514,7 +512,7 @@ export const Dashboard = () => {
                       />
                     </TableCell>
                     <TableCell>
-                      <p className="font-medium">{container.displayName}</p>
+                      <p className="font-medium hover:underline">{container.displayName}</p>
                     </TableCell>
                     <TableCell className="text-sm text-muted-foreground">
                       {container.description || "—"}
@@ -523,7 +521,7 @@ export const Dashboard = () => {
                       {formatDateTime(container.createdDateTime)}
                     </TableCell>
                     <TableCell onClick={(e) => e.stopPropagation()}>
-                      <div className="flex justify-end opacity-0 group-hover:opacity-100 transition-opacity">
+                      <div className="flex justify-end">
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
                             <Button variant="ghost" size="sm" className="h-8 w-8 p-0" aria-label="Container options">

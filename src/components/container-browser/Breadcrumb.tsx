@@ -1,4 +1,4 @@
-import { Home, ChevronRight } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 
 interface PathSegment {
   id: string;
@@ -18,10 +18,12 @@ export const Breadcrumb = ({
 }: BreadcrumbProps) => {
   return (
     <div className="mb-6 flex items-center gap-2 text-sm text-muted-foreground">
-      <Home
-        className="h-4 w-4 cursor-pointer hover:text-foreground transition-colors"
+      <span
+        className="cursor-pointer hover:text-foreground transition-colors"
         onClick={onNavigateHome}
-      />
+      >
+        Home
+      </span>
       {path.map((segment, index) => (
         <div key={segment.id} className="flex items-center gap-2">
           <ChevronRight className="h-4 w-4" />

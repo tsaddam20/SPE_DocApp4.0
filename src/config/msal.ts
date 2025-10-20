@@ -13,10 +13,20 @@ export const msalConfig: Configuration = {
   },
 };
 
+/**
+ * Login request with explicit SharePoint Embedded scope
+ * Using FileStorageContainer.Selected instead of .default for better compliance
+ * Reference: https://learn.microsoft.com/en-us/sharepoint/dev/embedded/development/auth
+ */
 export const loginRequest: PopupRequest = {
-  scopes: ["https://graph.microsoft.com/.default"],
+  scopes: [
+    "FileStorageContainer.Selected", // SharePoint Embedded permission
+    "offline_access",                 // For refresh tokens
+    "openid",                         // For user info
+    "profile",                        // For user profile
+  ],
 };
 
 export const graphScopes = {
-  fileStorage: ["FileStorageContainer.Selected", "Files.ReadWrite.All"],
+  fileStorage: ["FileStorageContainer.Selected"],
 };

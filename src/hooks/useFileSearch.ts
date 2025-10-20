@@ -24,7 +24,7 @@ export const useFileSearch = ({ onSearch, onClear }: UseFileSearchProps) => {
     };
 
     performSearch();
-  }, [debouncedSearchQuery]);
+  }, [debouncedSearchQuery, searchQuery, onSearch, onClear]);
 
   const clearSearch = () => {
     setSearchQuery("");

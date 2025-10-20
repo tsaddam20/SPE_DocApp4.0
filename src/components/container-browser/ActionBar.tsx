@@ -6,7 +6,7 @@ import {
   DropdownMenuTrigger,
   DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
-import { FolderPlus, Upload } from "lucide-react";
+import { FolderPlus, Upload, Trash2 } from "lucide-react";
 import { Icon } from "@fluentui/react/lib/Icon";
 import { getFileTypeIconProps } from "@fluentui/react-file-type-icons";
 import { Folder24Filled } from "@fluentui/react-icons";
@@ -15,12 +15,14 @@ interface ActionBarProps {
   onCreateFolder: () => void;
   onUploadFiles: () => void;
   onCreateNewFile: (fileType: string) => void;
+  onOpenRecycleBin: () => void;
 }
 
 export const ActionBar = ({
   onCreateFolder,
   onUploadFiles,
   onCreateNewFile,
+  onOpenRecycleBin,
 }: ActionBarProps) => {
   return (
     <div className="flex gap-3">
@@ -66,6 +68,10 @@ export const ActionBar = ({
       <Button variant="outline" onClick={onUploadFiles}>
         <Upload className="h-4 w-4 mr-2" />
         Upload Files
+      </Button>
+      <Button variant="outline" onClick={onOpenRecycleBin}>
+        <Trash2 className="h-4 w-4 mr-2" />
+        Recycle Bin
       </Button>
     </div>
   );

@@ -106,10 +106,11 @@ npm run lint         # Run ESLint
 ## Required Azure Permissions
 
 Your Azure AD App needs these Microsoft Graph API permissions:
-- `FileStorageContainer.Selected` - Manage containers
-- `Files.ReadWrite.All` - Read/write files
+- `FileStorageContainer.Selected` (Delegated) - Required for all SharePoint Embedded operations including containers, files, folders, and permissions
 
-**Note:** Admin consent is required for these permissions.
+**Note:** Admin consent is required for this permission.
+
+**Important:** Only `FileStorageContainer.Selected` is needed. You do NOT need `Files.ReadWrite.All` or any other file permissions for SharePoint Embedded operations.
 
 ## Production Build
 

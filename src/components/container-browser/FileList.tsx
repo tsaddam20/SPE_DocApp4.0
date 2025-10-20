@@ -81,7 +81,7 @@ export const FileList = ({
                     onClick={() => handleItemClick(item)}
                   >
                     {getFileIcon(item)}
-                    <span className="font-medium truncate">{item.name}</span>
+                    <span className="font-medium truncate hover:underline">{item.name}</span>
                   </div>
                 </td>
                 <td className="py-3 px-4 text-sm text-muted-foreground hidden lg:table-cell">
@@ -94,7 +94,7 @@ export const FileList = ({
                   {item.folder ? "—" : formatFileSize(item.size)}
                 </td>
                 <td className="py-3 px-4">
-                  <div className="flex items-center gap-2 justify-end opacity-0 group-hover:opacity-100 transition-opacity">
+                  <div className="flex items-center gap-2 justify-end">
                     <FileActionsMenu
                       item={item}
                       onPreview={onPreview}

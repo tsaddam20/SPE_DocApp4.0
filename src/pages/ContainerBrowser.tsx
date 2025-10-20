@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useParams, useLocation, useNavigate } from "react-router-dom";
 import { useMsal } from "@azure/msal-react";
 import { GraphApiService, DriveItem } from "@/services/graphApi";
@@ -27,6 +27,7 @@ import {
   PreviewDialog,
   NewFileDialog,
 } from "@/components/container-browser";
+import { RecycleBinDialog } from "@/components/RecycleBinDialog";
 
 export const ContainerBrowser = () => {
   const { containerId } = useParams<{ containerId: string }>();
@@ -55,6 +56,7 @@ export const ContainerBrowser = () => {
   const [previewDialogOpen, setPreviewDialogOpen] = useState(false);
   const [newFileDialogOpen, setNewFileDialogOpen] = useState(false);
   const [permissionsDialogOpen, setPermissionsDialogOpen] = useState(false);
+  const [recycleBinDialogOpen, setRecycleBinDialogOpen] = useState(false);
 
   // Item states
   const [selectedItem, setSelectedItem] = useState<DriveItem | null>(null);
@@ -69,7 +71,7 @@ export const ContainerBrowser = () => {
   const [previewUrl, setPreviewUrl] = useState<string>("");
   const [newFileType, setNewFileType] = useState<string | null>(null);
 
-  const loadItems = async (folderId: string = "root") => {
+  const loadItems = useCallback(async (folderId: string = "root") => {
     if (!containerId || !accounts[0]) return;
 
     try {
@@ -97,16 +99,18 @@ export const ContainerBrowser = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [containerId, accounts, instance]);
 
+  // Load items only on initial mount
   useEffect(() => {
-    if (accounts[0]) {
+    if (accounts[0] && containerId) {
       loadItems();
     }
-  }, [accounts]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [containerId]);
 
   // Search functionality
-  const handleSearch = async (query: string) => {
+  const handleSearch = useCallback(async (query: string) => {
     if (!containerId || !query.trim()) return;
 
     try {
@@ -127,12 +131,16 @@ export const ContainerBrowser = () => {
         description: "Search failed",
       });
     }
-  };
+  }, [containerId, instance, accounts, currentFolderId]);
+
+  const handleClearSearch = useCallback(() => {
+    loadItems(currentFolderId);
+  }, [loadItems, currentFolderId]);
 
   const { searchQuery, setSearchQuery, searching, clearSearch } =
     useFileSearch({
       onSearch: handleSearch,
-      onClear: () => loadItems(currentFolderId),
+      onClear: handleClearSearch,
     });
 
   // Folder operations
@@ -245,6 +253,7 @@ export const ContainerBrowser = () => {
             onCreateFolder={() => setFolderDialogOpen(true)}
             onUploadFiles={() => setUploadDialogOpen(true)}
             onCreateNewFile={handleCreateNewFile}
+            onOpenRecycleBin={() => setRecycleBinDialogOpen(true)}
           />
         </div>
 
@@ -334,7 +343,7 @@ export const ContainerBrowser = () => {
                 setItemToDelete(null);
                 loadItems(currentFolderId);
               });
-            } catch (error) {
+            } catch {
               // Error already handled in hook
             }
           }}
@@ -409,6 +418,15 @@ export const ContainerBrowser = () => {
           itemId={selectedItem.id}
           title={`Permissions for ${selectedItem.name}`}
           type="item"
+        />
+      )}
+
+      {containerId && (
+        <RecycleBinDialog
+          open={recycleBinDialogOpen}
+          onOpenChange={setRecycleBinDialogOpen}
+          containerId={containerId}
+          containerName={containerName}
         />
       )}
     </div>

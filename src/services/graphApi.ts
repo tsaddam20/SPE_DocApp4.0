@@ -55,6 +55,20 @@ export interface Permission {
   };
 }
 
+export interface RecycleBinItem {
+  id: string;
+  name: string;
+  size?: number;
+  folder?: { childCount: number };
+  deletedDateTime: string;
+  deletedBy?: {
+    user?: {
+      displayName: string;
+      email: string;
+    };
+  };
+}
+
 export class GraphApiService {
   private accessToken: string;
 
@@ -69,56 +83,125 @@ export class GraphApiService {
     };
   }
 
-  async createContainer(displayName: string, description?: string): Promise<Container> {
-    const payload: {
-      displayName: string;
-      containerTypeId: string;
-      description?: string;
-    } = {
-      displayName,
-      containerTypeId: SPE_CONFIG.CONTAINER_TYPE_ID,
-    };
+  /**
+   * Retry a Graph API operation with exponential backoff
+   * Handles 429 (Too Many Requests) and 503 (Service Unavailable) errors
+   * @param operation - The async operation to retry
+   * @param maxRetries - Maximum number of retry attempts (default: 3)
+   * @param baseDelay - Base delay in milliseconds (default: 1000)
+   * @returns Result of the operation
+   */
+  private async retryWithBackoff<T>(
+    operation: () => Promise<T>,
+    maxRetries: number = 3,
+    baseDelay: number = 1000
+  ): Promise<T> {
+    for (let attempt = 0; attempt < maxRetries; attempt++) {
+      try {
+        return await operation();
+      } catch (error: unknown) {
+        // Check if this is a retryable error
+        if (error && typeof error === 'object' && 'response' in error) {
+          const axiosError = error as { response?: { status?: number; headers?: Record<string, string> } };
+          const status = axiosError.response?.status;
 
-    // Add description if provided
-    if (description && description.trim() !== "") {
-      payload.description = description;
+          // Only retry on throttling (429) or service unavailable (503)
+          if ((status === 429 || status === 503) && attempt < maxRetries - 1) {
+            // Check for Retry-After header (Microsoft Graph provides this)
+            const retryAfter = axiosError.response?.headers?.['retry-after'];
+            const retryAfterMs = retryAfter ? parseInt(retryAfter, 10) * 1000 : 0;
+
+            // Use Retry-After if provided, otherwise exponential backoff
+            const delay = retryAfterMs > 0 ? retryAfterMs : baseDelay * Math.pow(2, attempt);
+
+            logger.warn(`Graph API throttled (${status}). Retrying in ${delay}ms (attempt ${attempt + 1}/${maxRetries})`);
+
+            // Wait before retrying
+            await new Promise(resolve => setTimeout(resolve, delay));
+            continue;
+          }
+        }
+
+        // Not a retryable error or max retries reached
+        throw error;
+      }
     }
 
-    const response = await axios.post(
-      `${GRAPH_API_BASE}/storage/fileStorage/containers`,
-      payload,
-      { headers: this.headers }
-    );
-    return response.data;
+    throw new Error("Max retries exceeded");
+  }
+
+  async createContainer(displayName: string, description?: string): Promise<Container> {
+    return this.retryWithBackoff(async () => {
+      const payload: {
+        displayName: string;
+        containerTypeId: string;
+        description?: string;
+      } = {
+        displayName,
+        containerTypeId: SPE_CONFIG.CONTAINER_TYPE_ID,
+      };
+
+      // Add description if provided
+      if (description && description.trim() !== "") {
+        payload.description = description;
+      }
+
+      const response = await axios.post(
+        `${GRAPH_API_BASE}/storage/fileStorage/containers`,
+        payload,
+        { headers: this.headers }
+      );
+
+      const container = response.data;
+
+      // CRITICAL: Activate container immediately after creation
+      // Containers not activated within 24 hours are automatically deleted by SharePoint
+      // Reference: https://learn.microsoft.com/en-us/sharepoint/dev/embedded/development/app-architecture
+      try {
+        await axios.post(
+          `${GRAPH_API_BASE}/storage/fileStorage/containers/${container.id}/activate`,
+          {},
+          { headers: this.headers }
+        );
+        logger.info(`Container activated successfully: ${container.id} (${container.displayName})`);
+      } catch (error) {
+        logger.error(`Failed to activate container ${container.id}:`, error);
+        // Don't throw - container is created, activation can be retried
+      }
+
+      return container;
+    });
   }
 
   async listContainers(): Promise<Container[]> {
-    // First, get the list of container IDs
-    const response = await axios.get(
-      `${GRAPH_API_BASE}/storage/fileStorage/containers?$filter=containerTypeId eq ${SPE_CONFIG.CONTAINER_TYPE_ID}`,
-      { headers: this.headers }
-    );
+    return this.retryWithBackoff(async () => {
+      // First, get the list of container IDs
+      const response = await axios.get(
+        `${GRAPH_API_BASE}/storage/fileStorage/containers?$filter=containerTypeId eq ${SPE_CONFIG.CONTAINER_TYPE_ID}`,
+        { headers: this.headers }
+      );
 
-    const containersList = response.data.value;
+      const containersList = response.data.value;
 
-    // Then fetch full details for each container (including description)
-    const containersWithDetails = await Promise.all(
-      containersList.map(async (container: Container) => {
-        try {
-          const detailResponse = await axios.get(
-            `${GRAPH_API_BASE}/storage/fileStorage/containers/${container.id}`,
-            { headers: this.headers }
-          );
-          return detailResponse.data;
-        } catch (error) {
-          logger.error(`Failed to fetch details for container ${container.id}`, error);
-          // Return the basic container info if fetching details fails
-          return container;
-        }
-      })
-    );
+      // Then fetch full details for each container (including description)
+      const containersWithDetails = await Promise.all(
+        containersList.map(async (container: Container) => {
+          try {
+            const detailResponse = await axios.get(
+              `${GRAPH_API_BASE}/storage/fileStorage/containers/${container.id}`,
+              { headers: this.headers }
+            );
+            return detailResponse.data;
+          } catch (error) {
+            logger.error(`Failed to fetch details for container ${container.id}`, error);
+            // Return the basic container info if fetching details fails
+            return container;
+          }
+        })
+      );
 
-    return containersWithDetails;
+      return containersWithDetails;
+    });
   }
 
   async listFiles(driveId: string, folderId: string = "root"): Promise<DriveItem[]> {
@@ -130,15 +213,32 @@ export class GraphApiService {
     return response.data.value;
   }
 
-  async uploadFile(driveId: string, fileName: string, fileContent: File, folderId?: string): Promise<DriveItem> {
-    // Check if file exists
+  /**
+   * Upload file with automatic resumable session for large files
+   * Uses simple upload for files <= 4MB, resumable session for larger files
+   * @param driveId - The drive (container) ID
+   * @param fileName - The desired file name
+   * @param fileContent - The file to upload
+   * @param folderId - Optional parent folder ID
+   * @param onProgress - Optional callback for upload progress (percentage 0-100)
+   * @returns The uploaded DriveItem
+   */
+  async uploadFile(
+    driveId: string,
+    fileName: string,
+    fileContent: File,
+    folderId?: string,
+    onProgress?: (progress: number) => void
+  ): Promise<DriveItem> {
+    const SIMPLE_UPLOAD_THRESHOLD = 4 * 1024 * 1024; // 4MB limit for simple upload
+
+    // Check if file exists and generate unique name
     let finalFileName = fileName;
     let fileExists = true;
     let counter = 0;
 
     while (fileExists) {
       try {
-        // Try to get the file to check if it exists
         const checkPath = folderId ? `items/${folderId}:/${finalFileName}` : `root:/${finalFileName}`;
         await axios.get(
           `${GRAPH_API_BASE}/drives/${driveId}/${checkPath}`,
@@ -156,13 +256,11 @@ export class GraphApiService {
           finalFileName = `${fileName} (${counter})`;
         }
       } catch (error: unknown) {
-        // File doesn't exist (404 error), we can use this name
         if (error && typeof error === 'object' && 'response' in error) {
           const response = (error as { response?: { status?: number } }).response;
           if (response?.status === 404) {
             fileExists = false;
           } else {
-            // Some other error occurred, throw it
             throw error;
           }
         } else {
@@ -171,19 +269,90 @@ export class GraphApiService {
       }
     }
 
-    // Upload with the final file name
-    const path = folderId ? `items/${folderId}:/${finalFileName}:/content` : `root:/${finalFileName}:/content`;
-    const response = await axios.put(
-      `${GRAPH_API_BASE}/drives/${driveId}/${path}`,
-      fileContent,
+    // Use simple upload for small files (<= 4MB)
+    if (fileContent.size <= SIMPLE_UPLOAD_THRESHOLD) {
+      const path = folderId ? `items/${folderId}:/${finalFileName}:/content` : `root:/${finalFileName}:/content`;
+      const response = await axios.put(
+        `${GRAPH_API_BASE}/drives/${driveId}/${path}`,
+        fileContent,
+        {
+          headers: {
+            Authorization: `Bearer ${this.accessToken}`,
+            "Content-Type": fileContent.type,
+          },
+          onUploadProgress: (progressEvent) => {
+            if (onProgress && progressEvent.total) {
+              const percentCompleted = Math.round((progressEvent.loaded * 100) / progressEvent.total);
+              onProgress(percentCompleted);
+            }
+          },
+        }
+      );
+      return response.data;
+    }
+
+    // Use resumable upload session for large files (> 4MB)
+    logger.info(`Using resumable upload for large file: ${finalFileName} (${fileContent.size} bytes)`);
+
+    const sessionPath = folderId
+      ? `items/${folderId}:/${finalFileName}:/createUploadSession`
+      : `root:/${finalFileName}:/createUploadSession`;
+
+    // Step 1: Create upload session
+    const sessionResponse = await axios.post(
+      `${GRAPH_API_BASE}/drives/${driveId}/${sessionPath}`,
       {
-        headers: {
-          Authorization: `Bearer ${this.accessToken}`,
-          "Content-Type": fileContent.type,
+        item: {
+          "@microsoft.graph.conflictBehavior": "fail",
+          name: finalFileName,
         },
-      }
+      },
+      { headers: this.headers }
     );
-    return response.data;
+
+    const uploadUrl = sessionResponse.data.uploadUrl;
+
+    // Step 2: Upload file in chunks (10MB chunks recommended by Microsoft)
+    const CHUNK_SIZE = 10 * 1024 * 1024; // 10MB
+    const totalChunks = Math.ceil(fileContent.size / CHUNK_SIZE);
+
+    logger.info(`Uploading ${totalChunks} chunks for file: ${finalFileName}`);
+
+    for (let chunkIndex = 0; chunkIndex < totalChunks; chunkIndex++) {
+      const start = chunkIndex * CHUNK_SIZE;
+      const end = Math.min(start + CHUNK_SIZE, fileContent.size);
+      const chunk = fileContent.slice(start, end);
+
+      logger.debug(`Uploading chunk ${chunkIndex + 1}/${totalChunks}: bytes ${start}-${end - 1}/${fileContent.size}`);
+
+      const response = await axios.put(uploadUrl, chunk, {
+        headers: {
+          "Content-Length": chunk.size.toString(),
+          "Content-Range": `bytes ${start}-${end - 1}/${fileContent.size}`,
+        },
+        onUploadProgress: (progressEvent) => {
+          if (onProgress && progressEvent.total) {
+            // Calculate overall progress across all chunks
+            const chunkProgress = progressEvent.loaded / progressEvent.total;
+            const overallProgress = ((chunkIndex + chunkProgress) / totalChunks) * 100;
+            onProgress(Math.round(overallProgress));
+          }
+        },
+      });
+
+      // Final chunk returns the DriveItem (200 or 201 status)
+      if (response.status === 200 || response.status === 201) {
+        logger.info(`File upload completed: ${finalFileName}`);
+        return response.data;
+      }
+
+      // Intermediate chunks return 202 Accepted with progress info
+      if (response.status !== 202) {
+        throw new Error(`Unexpected response status during chunk upload: ${response.status}`);
+      }
+    }
+
+    throw new Error("Upload session completed but no DriveItem returned");
   }
 
   /**
@@ -255,6 +424,12 @@ export class GraphApiService {
     return response.data.value;
   }
 
+  /**
+   * Add permission to a container
+   * Note: Container roles are: reader, writer, manager, owner
+   * (Same 'owner' as file roles, but container has additional manager role)
+   * Reference: https://learn.microsoft.com/en-us/graph/api/filestoragecontainer-post-permissions
+   */
   async addContainerPermission(
     containerId: string,
     userEmail: string,
@@ -275,6 +450,10 @@ export class GraphApiService {
     return response.data;
   }
 
+  /**
+   * Update container permission role
+   * Note: Container roles include manager (not available for files)
+   */
   async updateContainerPermission(
     containerId: string,
     permissionId: string,
@@ -488,26 +667,40 @@ export class GraphApiService {
 
   // ========== RECYCLE BIN OPERATIONS ==========
 
-  async listRecycleBinItems(driveId: string): Promise<DriveItem[]> {
+  async listRecycleBinItems(containerId: string): Promise<RecycleBinItem[]> {
     const response = await axios.get(
-      `${GRAPH_API_BASE}/drives/${driveId}/items/root/children?$filter=deleted ne null`,
+      `${GRAPH_API_BASE}/storage/fileStorage/containers/${containerId}/recycleBin/items`,
       { headers: this.headers }
     );
     return response.data.value;
   }
 
-  async restoreItem(driveId: string, itemId: string): Promise<DriveItem> {
+  /**
+   * Restore items from recycle bin
+   * Uses bulk operation API that accepts array of item IDs
+   * @param containerId - The container ID
+   * @param itemIds - Array of item IDs to restore (can be single or multiple)
+   * @returns Array of restored items
+   */
+  async restoreRecycleBinItems(containerId: string, itemIds: string[]): Promise<{ value: Array<{ id: string }> }> {
     const response = await axios.post(
-      `${GRAPH_API_BASE}/drives/${driveId}/items/${itemId}/restore`,
-      {},
+      `${GRAPH_API_BASE}/storage/fileStorage/containers/${containerId}/recycleBin/items/restore`,
+      { ids: itemIds },
       { headers: this.headers }
     );
     return response.data;
   }
 
-  async permanentlyDeleteItem(driveId: string, itemId: string): Promise<void> {
-    await axios.delete(
-      `${GRAPH_API_BASE}/drives/${driveId}/items/${itemId}/permanentDelete`,
+  /**
+   * Permanently delete items from recycle bin
+   * Uses bulk operation API that accepts array of item IDs
+   * @param containerId - The container ID
+   * @param itemIds - Array of item IDs to permanently delete (can be single or multiple)
+   */
+  async permanentlyDeleteRecycleBinItems(containerId: string, itemIds: string[]): Promise<void> {
+    await axios.post(
+      `${GRAPH_API_BASE}/storage/fileStorage/containers/${containerId}/recycleBin/items/delete`,
+      { ids: itemIds },
       { headers: this.headers }
     );
   }
