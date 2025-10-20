@@ -137,8 +137,6 @@ Your Azure AD App needs these Microsoft Graph API permissions:
 
 **Note:** Admin consent is required for this permission.
 
-**Important:** Only `FileStorageContainer.Selected` is needed. You do NOT need `Files.ReadWrite.All` or any other file permissions for SharePoint Embedded operations.
-
 ## Production Build
 
 ```bash
