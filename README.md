@@ -54,44 +54,71 @@ VITE_CONTAINER_TYPE_ID=your-container-type-id
 ```
 src/
 ├── components/
-│   ├── ui/                    # Reusable UI components (ShadcnUI)
-│   ├── ErrorBoundary.tsx      # Error handling
-│   ├── Header.tsx             # Navigation header
-│   ├── Footer.tsx             # Footer
-│   └── PermissionsDialog.tsx  # Permission management
+│   ├── ui/                           # Reusable UI components (ShadcnUI)
+│   ├── container-browser/            # File browser components
+│   │   ├── ActionBar.tsx            # Toolbar actions
+│   │   ├── Breadcrumb.tsx           # Navigation breadcrumb
+│   │   ├── FileList.tsx             # File/folder listing
+│   │   ├── SearchBar.tsx            # Search functionality
+│   │   ├── FileActionsMenu.tsx      # File context menu
+│   │   ├── UploadDialog.tsx         # File upload
+│   │   ├── FolderDialog.tsx         # Create folder
+│   │   ├── RenameDialog.tsx         # Rename items
+│   │   ├── DeleteDialog.tsx         # Delete confirmation
+│   │   ├── CopyMoveDialog.tsx       # Copy/move operations
+│   │   ├── FileDetailsDialog.tsx    # File properties
+│   │   ├── PreviewDialog.tsx        # File preview
+│   │   └── NewFileDialog.tsx        # Create new files
+│   ├── ErrorBoundary.tsx            # Error handling
+│   ├── Header.tsx                   # Navigation header
+│   ├── Footer.tsx                   # Footer
+│   ├── SkipToContent.tsx            # Accessibility
+│   ├── PermissionsDialog.tsx        # Permission management
+│   └── RecycleBinDialog.tsx         # Recycle bin management
 │
 ├── config/
-│   ├── msal.ts               # Authentication configuration
-│   └── spe.ts                # SharePoint Embedded settings
+│   ├── msal.ts                      # Authentication configuration
+│   └── spe.ts                       # SharePoint Embedded settings
 │
 ├── hooks/
-│   ├── useDebounce.ts        # Debounce hook for search
-│   └── use-toast.ts          # Toast notifications
+│   ├── useDebounce.ts               # Debounce hook for search
+│   ├── useFileSearch.ts             # File search functionality
+│   ├── useFileOperations.ts         # File operation handlers
+│   ├── useContainerNavigation.ts    # Container navigation
+│   ├── useGraphApiService.ts        # Graph API service hook
+│   ├── use-toast.ts                 # Toast notifications
+│   └── use-mobile.tsx               # Mobile detection
 │
 ├── lib/
-│   ├── logger.ts             # Centralized logging
-│   └── utils.ts              # Utility functions
+│   ├── logger.ts                    # Centralized logging
+│   ├── utils.ts                     # Utility functions
+│   └── fileUtils.ts                 # File-specific utilities
 │
 ├── pages/
-│   ├── Login.tsx             # Login page
-│   ├── Dashboard.tsx         # Container management
-│   ├── ContainerBrowser.tsx  # File browser
-│   └── NotFound.tsx          # 404 page
+│   ├── Login.tsx                    # Login page
+│   ├── Dashboard.tsx                # Container management
+│   ├── ContainerBrowser.tsx         # File browser
+│   ├── NotFound.tsx                 # 404 page
+│   └── Index.tsx                    # Landing page
 │
 ├── services/
-│   └── graphApi.ts           # Microsoft Graph API client
+│   └── graphApi.ts                  # Microsoft Graph API client
 │
-├── App.tsx                   # Main app component
-└── main.tsx                  # Entry point
+├── App.tsx                          # Main app component
+└── main.tsx                         # Entry point
 ```
 
 ## Key Features
 
 - **Container Management** - Create and manage document containers
-- **File Operations** - Upload, download, preview, rename, delete
+- **File Operations** - Upload, download, preview, rename, delete, copy, move
+- **Folder Management** - Create and navigate folder hierarchies
+- **Recycle Bin** - Recover deleted files and folders
 - **Permissions** - Granular access control (Reader, Writer, Manager, Owner)
-- **Search** - Real-time search with debouncing
+- **Search** - Real-time file and folder search with debouncing
 - **Office Integration** - Open files in Office Web Apps
+- **File Preview** - View documents, images, and PDFs inline
+- **Breadcrumb Navigation** - Easy navigation through folder structure
 - **Responsive Design** - Works on desktop and mobile
 
 ## Available Scripts
