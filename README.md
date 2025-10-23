@@ -85,7 +85,6 @@ src/
 │   ├── useFileSearch.ts             # File search functionality
 │   ├── useFileOperations.ts         # File operation handlers
 │   ├── useContainerNavigation.ts    # Container navigation
-│   ├── useGraphApiService.ts        # Graph API service hook
 │   ├── use-toast.ts                 # Toast notifications
 │   └── use-mobile.tsx               # Mobile detection
 │

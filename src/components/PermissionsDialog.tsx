@@ -59,7 +59,7 @@ export const PermissionsDialog = ({
   const [loading, setLoading] = useState(false);
   const [adding, setAdding] = useState(false);
   const [newUserEmail, setNewUserEmail] = useState("");
-  const [newUserRole, setNewUserRole] = useState<string>("reader");
+  const [newUserRole, setNewUserRole] = useState<string>(type === "item" ? "read" : "reader");
   const [showAddForm, setShowAddForm] = useState(false);
   const [editingPermission, setEditingPermission] = useState<Permission | null>(null);
   const [editRole, setEditRole] = useState<string>("");
@@ -148,13 +148,13 @@ export const PermissionsDialog = ({
       loadPermissions();
       setShowAddForm(false);
       setNewUserEmail("");
-      setNewUserRole("reader");
+      setNewUserRole(type === "item" ? "read" : "reader");
       setSearchQuery("");
       setRoleFilter("all");
       setCurrentPage(1);
       setSelectedPermissions(new Set());
     }
-  }, [open, loadPermissions]);
+  }, [open, loadPermissions, type]);
 
   // Filter and paginate permissions
   const filteredPermissions = useMemo(() => {
@@ -246,7 +246,7 @@ export const PermissionsDialog = ({
 
       setShowAddForm(false);
       setNewUserEmail("");
-      setNewUserRole("reader");
+      setNewUserRole(type === "item" ? "read" : "reader");
       loadPermissions();
     } catch (error: unknown) {
       logger.error("Failed to add permission:", error);
@@ -414,9 +414,9 @@ export const PermissionsDialog = ({
       <DialogContent className="max-w-3xl max-h-[80vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Manage Permissions</DialogTitle>
-          <DialogDescription>
+          <DialogDescription asChild>
             <div className="space-y-2">
-              <p>{title}</p>
+              <div>{title}</div>
               {currentUserRole && (
                 <div className="flex items-center gap-2">
                   <span className="text-sm text-muted-foreground">Your role:</span>
@@ -427,10 +427,10 @@ export const PermissionsDialog = ({
               )}
               {type === "item" && (
                 <div className="bg-muted/50 border rounded-md p-3 mt-2">
-                  <p className="text-xs text-muted-foreground">
+                  <div className="text-xs text-muted-foreground">
                     <strong>Note:</strong> Files/folders inherit container permissions (locked).
                     You can add additive permissions to grant specific users additional access.
-                  </p>
+                  </div>
                 </div>
               )}
             </div>
@@ -547,13 +547,15 @@ export const PermissionsDialog = ({
                         <TableRow key={permission.id}>
                           {canManagePermissions() && (
                             <TableCell>
-                              {!permission.inheritedFrom && (
+                              {!permission.inheritedFrom ? (
                                 <Checkbox
                                   checked={selectedPermissions.has(permission.id)}
                                   onCheckedChange={(checked) =>
                                     handleSelectPermission(permission.id, checked as boolean)
                                   }
                                 />
+                              ) : (
+                                <span className="text-muted-foreground text-xs">—</span>
                               )}
                             </TableCell>
                           )}
@@ -717,7 +719,7 @@ export const PermissionsDialog = ({
                       onClick={() => {
                         setShowAddForm(false);
                         setNewUserEmail("");
-                        setNewUserRole("reader");
+                        setNewUserRole(type === "item" ? "read" : "reader");
                       }}
                       disabled={adding}
                     >

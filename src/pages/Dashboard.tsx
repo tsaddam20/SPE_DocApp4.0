@@ -22,14 +22,6 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 import { Checkbox } from "@/components/ui/checkbox";
 import { logger } from "@/lib/logger";
 
@@ -470,88 +462,90 @@ export const Dashboard = () => {
             </CardContent>
           </Card>
         ) : (
-          <div className="border rounded-lg bg-card">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead className="w-12">
-                    <Checkbox
-                      checked={selectedContainers.length === containers.length}
-                      onCheckedChange={(checked) => {
-                        if (checked) {
-                          setSelectedContainers(containers.map(c => c.id));
-                        } else {
-                          setSelectedContainers([]);
-                        }
-                      }}
-                    />
-                  </TableHead>
-                  <TableHead>Display name</TableHead>
-                  <TableHead>Description</TableHead>
-                  <TableHead className="w-40">Created</TableHead>
-                  <TableHead className="w-32 text-right">Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {containers.map((container) => (
-                  <TableRow
-                    key={container.id}
-                    className="cursor-pointer hover:bg-muted/50 group"
-                    onClick={() => openContainer(container)}
-                  >
-                    <TableCell onClick={(e) => e.stopPropagation()}>
+          <div className="bg-card rounded-lg border overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full">
+                <thead className="bg-muted/50 border-b">
+                  <tr>
+                    <th className="text-left py-3 px-4 font-medium text-sm w-12">
                       <Checkbox
-                        checked={selectedContainers.includes(container.id)}
+                        checked={selectedContainers.length === containers.length}
                         onCheckedChange={(checked) => {
                           if (checked) {
-                            setSelectedContainers([...selectedContainers, container.id]);
+                            setSelectedContainers(containers.map(c => c.id));
                           } else {
-                            setSelectedContainers(selectedContainers.filter(id => id !== container.id));
+                            setSelectedContainers([]);
                           }
                         }}
                       />
-                    </TableCell>
-                    <TableCell>
-                      <p className="font-medium hover:underline">{container.displayName}</p>
-                    </TableCell>
-                    <TableCell className="text-sm text-muted-foreground">
-                      {container.description || "—"}
-                    </TableCell>
-                    <TableCell className="text-sm text-muted-foreground">
-                      {formatDateTime(container.createdDateTime)}
-                    </TableCell>
-                    <TableCell onClick={(e) => e.stopPropagation()}>
-                      <div className="flex justify-end">
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" size="sm" className="h-8 w-8 p-0" aria-label="Container options">
-                              <MoreVertical className="h-4 w-4" />
-                            </Button>
-                          </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                          <DropdownMenuItem onClick={(e) => handleRenameContainer(container, e)}>
-                            <Edit3 className="h-4 w-4 mr-2" />
-                            Rename
-                          </DropdownMenuItem>
-                          <DropdownMenuItem onClick={(e) => handleManagePermissions(container, e)}>
-                            <Shield className="h-4 w-4 mr-2" />
-                            Manage Permissions
-                          </DropdownMenuItem>
-                          <DropdownMenuItem
-                            onClick={(e) => handleDeleteContainer(container, e)}
-                            className="text-destructive focus:text-destructive"
-                          >
-                            <Trash2 className="h-4 w-4 mr-2" />
-                            Delete
-                          </DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+                    </th>
+                    <th className="text-left py-3 px-4 font-medium text-sm">Display name</th>
+                    <th className="text-left py-3 px-4 font-medium text-sm">Description</th>
+                    <th className="text-left py-3 px-4 font-medium text-sm">Created</th>
+                    <th className="text-right py-3 px-4 font-medium text-sm">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {containers.map((container) => (
+                    <tr
+                      key={container.id}
+                      className="border-b last:border-0 hover:bg-muted/30 transition-colors group cursor-pointer"
+                      onClick={() => openContainer(container)}
+                    >
+                      <td className="py-3 px-4" onClick={(e) => e.stopPropagation()}>
+                        <Checkbox
+                          checked={selectedContainers.includes(container.id)}
+                          onCheckedChange={(checked) => {
+                            if (checked) {
+                              setSelectedContainers([...selectedContainers, container.id]);
+                            } else {
+                              setSelectedContainers(selectedContainers.filter(id => id !== container.id));
+                            }
+                          }}
+                        />
+                      </td>
+                      <td className="py-3 px-4">
+                        <p className="font-medium hover:underline">{container.displayName}</p>
+                      </td>
+                      <td className="py-3 px-4 text-sm text-muted-foreground">
+                        {container.description || "—"}
+                      </td>
+                      <td className="py-3 px-4 text-sm text-muted-foreground">
+                        {formatDateTime(container.createdDateTime)}
+                      </td>
+                      <td className="py-3 px-4" onClick={(e) => e.stopPropagation()}>
+                        <div className="flex items-center gap-2 justify-end">
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button variant="ghost" size="sm" className="h-8 w-8 p-0" aria-label="Container options">
+                                <MoreVertical className="h-4 w-4" />
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                              <DropdownMenuItem onClick={(e) => handleRenameContainer(container, e)}>
+                                <Edit3 className="h-4 w-4 mr-2" />
+                                Rename
+                              </DropdownMenuItem>
+                              <DropdownMenuItem onClick={(e) => handleManagePermissions(container, e)}>
+                                <Shield className="h-4 w-4 mr-2" />
+                                Manage Permissions
+                              </DropdownMenuItem>
+                              <DropdownMenuItem
+                                onClick={(e) => handleDeleteContainer(container, e)}
+                                className="text-destructive focus:text-destructive"
+                              >
+                                <Trash2 className="h-4 w-4 mr-2" />
+                                Delete
+                              </DropdownMenuItem>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
         )}
       </main>

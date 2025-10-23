@@ -34,7 +34,7 @@ export const Login = () => {
           <CardHeader className="text-center space-y-6 pt-8">
             <div>
               <CardTitle className="text-2xl font-semibold text-gray-900">
-                Document Management App
+                Sharepoint Embedded App
               </CardTitle>
               <CardDescription className="mt-3 text-base text-gray-600">
                 Manage your documents and files securely with SharePoint Embedded

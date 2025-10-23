@@ -49,7 +49,7 @@ export const Header = () => {
           className="text-xl font-semibold text-gray-900 cursor-pointer hover:text-primary transition-colors"
           onClick={() => navigate("/dashboard")}
         >
-          Document Management App
+          Sharepoint Embedded App
         </h1>
 
         <DropdownMenu>
