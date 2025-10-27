@@ -5,9 +5,15 @@ import { Icon } from "@fluentui/react/lib/Icon";
 import { getFileTypeIconProps } from "@fluentui/react-file-type-icons";
 import { Folder24Filled } from "@fluentui/react-icons";
 import { FileActionsMenu } from "./FileActionsMenu";
+import { Checkbox } from "@/components/ui/checkbox";
 
 interface FileListProps {
   items: DriveItem[];
+  userRole: string | null;
+  canEdit: boolean;
+  canManagePermissions: boolean;
+  selectedItems: string[];
+  onSelectionChange: (itemIds: string[]) => void;
   onOpenFolder: (item: DriveItem) => void;
   onOpenFile: (item: DriveItem) => void;
   onPreview: (item: DriveItem, e: React.MouseEvent) => void;
@@ -21,6 +27,11 @@ interface FileListProps {
 
 export const FileList = ({
   items,
+  userRole,
+  canEdit,
+  canManagePermissions,
+  selectedItems,
+  onSelectionChange,
   onOpenFolder,
   onOpenFile,
   onPreview,
@@ -56,12 +67,41 @@ export const FileList = ({
     }
   };
 
+  const handleSelectAll = (checked: boolean) => {
+    if (checked) {
+      onSelectionChange(items.map(item => item.id));
+    } else {
+      onSelectionChange([]);
+    }
+  };
+
+  const handleSelectItem = (itemId: string, checked: boolean) => {
+    if (checked) {
+      onSelectionChange([...selectedItems, itemId]);
+    } else {
+      onSelectionChange(selectedItems.filter(id => id !== itemId));
+    }
+  };
+
+  const allSelected = items.length > 0 && selectedItems.length === items.length;
+  const someSelected = selectedItems.length > 0 && selectedItems.length < items.length;
+
   return (
     <div className="bg-card rounded-lg border overflow-hidden">
       <div className="overflow-x-auto">
         <table className="w-full">
           <thead className="bg-muted/50 border-b">
             <tr>
+              <th className="text-left py-3 px-4 font-medium text-sm w-12">
+                {canEdit && (
+                  <Checkbox
+                    checked={allSelected}
+                    onCheckedChange={handleSelectAll}
+                    aria-label="Select all items"
+                    className={someSelected ? "data-[state=checked]:bg-primary" : ""}
+                  />
+                )}
+              </th>
               <th className="text-left py-3 px-4 font-medium text-sm">Name</th>
               <th className="text-left py-3 px-4 font-medium text-sm hidden lg:table-cell">Modified</th>
               <th className="text-left py-3 px-4 font-medium text-sm hidden md:table-cell">Modified By</th>
@@ -75,6 +115,16 @@ export const FileList = ({
                 key={item.id}
                 className="border-b last:border-0 hover:bg-muted/30 transition-colors group"
               >
+                <td className="py-3 px-4">
+                  {canEdit && (
+                    <Checkbox
+                      checked={selectedItems.includes(item.id)}
+                      onCheckedChange={(checked) => handleSelectItem(item.id, checked as boolean)}
+                      aria-label={`Select ${item.name}`}
+                      onClick={(e) => e.stopPropagation()}
+                    />
+                  )}
+                </td>
                 <td className="py-3 px-4">
                   <div
                     className="flex items-center gap-3 cursor-pointer"
@@ -97,6 +147,9 @@ export const FileList = ({
                   <div className="flex items-center gap-2 justify-end">
                     <FileActionsMenu
                       item={item}
+                      userRole={userRole}
+                      canEdit={canEdit}
+                      canManagePermissions={canManagePermissions}
                       onPreview={onPreview}
                       onDownload={onDownload}
                       onRename={onRename}

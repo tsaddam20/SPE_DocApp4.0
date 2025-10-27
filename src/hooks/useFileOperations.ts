@@ -1,26 +1,12 @@
 import { useState } from "react";
-import { useMsal } from "@azure/msal-react";
-import { GraphApiService, DriveItem } from "@/services/graphApi";
-import { graphScopes } from "@/config/msal";
-import { toast } from "@/hooks/use-toast";
-import { logger } from "@/lib/logger";
-import { getErrorMessage } from "@/lib/utils";
+import { DriveItem } from "@/services/graphApi";
+import { useGraphApi } from "@/hooks/useGraphApi";
+import { logError, showErrorToast, showSuccessToast } from "@/lib/errorHandler";
 
 export const useFileOperations = (containerId: string | undefined) => {
-  const { instance, accounts } = useMsal();
+  const { getGraphApi } = useGraphApi();
   const [uploading, setUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
-
-  const getGraphApi = async () => {
-    if (!accounts[0]) throw new Error("No account found");
-
-    const response = await instance.acquireTokenSilent({
-      scopes: graphScopes.fileStorage,
-      account: accounts[0],
-    });
-
-    return new GraphApiService(response.accessToken);
-  };
 
   const uploadFiles = async (
     files: File[],
@@ -33,28 +19,38 @@ export const useFileOperations = (containerId: string | undefined) => {
       setUploading(true);
       const graphApi = await getGraphApi();
       const totalFiles = files.length;
+      const targetFolderId = folderId === "root" ? undefined : folderId;
 
-      for (let i = 0; i < totalFiles; i++) {
-        const file = files[i];
-        const targetFolderId = folderId === "root" ? undefined : folderId;
-        await graphApi.uploadFile(containerId, file.name, file, targetFolderId);
-        setUploadProgress(((i + 1) / totalFiles) * 100);
+      let completedFiles = 0;
+
+      // Upload files in parallel with concurrency limit
+      const CONCURRENT_UPLOADS = 5; // Upload 5 files at a time (Microsoft Graph API recommended)
+
+      for (let i = 0; i < totalFiles; i += CONCURRENT_UPLOADS) {
+        const batch = files.slice(i, i + CONCURRENT_UPLOADS);
+
+        const batchPromises = batch.map(async (file) => {
+          try {
+            await graphApi.uploadFile(containerId, file.name, file, targetFolderId);
+            completedFiles++;
+            setUploadProgress((completedFiles / totalFiles) * 100);
+          } catch (error) {
+            // Log individual file error but continue with others
+            logError(`Failed to upload ${file.name}`, error);
+            throw error; // Re-throw to be caught by outer try-catch
+          }
+        });
+
+        // Wait for current batch to complete before starting next batch
+        await Promise.all(batchPromises);
       }
 
-      toast({
-        title: "Success",
-        description: `${totalFiles} file(s) uploaded successfully`,
-      });
-
+      showSuccessToast("Success", `${totalFiles} file(s) uploaded successfully`);
       setUploadProgress(0);
       onComplete();
     } catch (error) {
-      logger.error("Upload failed:", error);
-      toast({
-        variant: "destructive",
-        title: "Error",
-        description: "Failed to upload files",
-      });
+      logError("File upload failed", error, { fileCount: files.length });
+      showErrorToast(error);
     } finally {
       setUploading(false);
     }
@@ -72,19 +68,11 @@ export const useFileOperations = (containerId: string | undefined) => {
       const targetFolderId = folderId === "root" ? undefined : folderId;
       await graphApi.createFolder(containerId, folderName, targetFolderId);
 
-      toast({
-        title: "Success",
-        description: "Folder created successfully",
-      });
-
+      showSuccessToast("Success", "Folder created successfully");
       onComplete();
     } catch (error) {
-      logger.error("Failed to create folder:", error);
-      toast({
-        variant: "destructive",
-        title: "Error",
-        description: "Failed to create folder",
-      });
+      logError("Failed to create folder", error, { folderName, folderId });
+      showErrorToast(error);
     }
   };
 
@@ -95,19 +83,11 @@ export const useFileOperations = (containerId: string | undefined) => {
       const graphApi = await getGraphApi();
       await graphApi.deleteItem(containerId, item.id);
 
-      toast({
-        title: "Success",
-        description: `${item.folder ? "Folder" : "File"} deleted successfully`,
-      });
-
+      showSuccessToast("Success", `${item.folder ? "Folder" : "File"} deleted successfully`);
       onComplete();
     } catch (error) {
-      logger.error("Failed to delete item:", error);
-      toast({
-        variant: "destructive",
-        title: "Error",
-        description: getErrorMessage(error),
-      });
+      logError("Failed to delete item", error, { itemId: item.id, itemName: item.name });
+      showErrorToast(error);
       throw error;
     }
   };
@@ -118,11 +98,7 @@ export const useFileOperations = (containerId: string | undefined) => {
     onComplete: () => void
   ) => {
     if (!containerId || !newName.trim()) {
-      toast({
-        variant: "destructive",
-        title: "Error",
-        description: "Name is required",
-      });
+      showErrorToast(new Error("Name is required"));
       return;
     }
 
@@ -130,19 +106,11 @@ export const useFileOperations = (containerId: string | undefined) => {
       const graphApi = await getGraphApi();
       await graphApi.renameItem(containerId, item.id, newName);
 
-      toast({
-        title: "Success",
-        description: "Item renamed successfully",
-      });
-
+      showSuccessToast("Success", "Item renamed successfully");
       onComplete();
     } catch (error) {
-      logger.error("Failed to rename item:", error);
-      toast({
-        variant: "destructive",
-        title: "Error",
-        description: getErrorMessage(error),
-      });
+      logError("Failed to rename item", error, { itemId: item.id, oldName: item.name, newName });
+      showErrorToast(error);
     }
   };
 
@@ -161,17 +129,10 @@ export const useFileOperations = (containerId: string | undefined) => {
       document.body.removeChild(link);
       URL.revokeObjectURL(blobUrl);
 
-      toast({
-        title: "Success",
-        description: "File downloaded successfully",
-      });
+      showSuccessToast("Success", "File downloaded successfully");
     } catch (error) {
-      logger.error("Failed to download file:", error);
-      toast({
-        variant: "destructive",
-        title: "Error",
-        description: getErrorMessage(error),
-      });
+      logError("Failed to download file", error, { itemId: item.id, itemName: item.name });
+      showErrorToast(error);
     }
   };
 
@@ -185,12 +146,7 @@ export const useFileOperations = (containerId: string | undefined) => {
     if (!containerId || !targetFolderId) return;
 
     if (mode === "move" && targetFolderId === currentFolderId) {
-      toast({
-        variant: "destructive",
-        title: "Invalid Operation",
-        description:
-          "Cannot move item to the same location. Please select a different folder.",
-      });
+      showErrorToast(new Error("Cannot move item to the same location. Please select a different folder."));
       return;
     }
 
@@ -199,27 +155,16 @@ export const useFileOperations = (containerId: string | undefined) => {
 
       if (mode === "copy") {
         await graphApi.copyItem(containerId, item.id, targetFolderId);
-        toast({
-          title: "Success",
-          description:
-            "Item copied successfully. The operation may take a moment to complete.",
-        });
+        showSuccessToast("Success", "Item copied successfully. The operation may take a moment to complete.");
       } else {
         await graphApi.moveItem(containerId, item.id, targetFolderId);
-        toast({
-          title: "Success",
-          description: "Item moved successfully",
-        });
+        showSuccessToast("Success", "Item moved successfully");
       }
 
       onComplete();
     } catch (error) {
-      logger.error(`Failed to ${mode} item:`, error);
-      toast({
-        variant: "destructive",
-        title: "Error",
-        description: getErrorMessage(error),
-      });
+      logError(`Failed to ${mode} item`, error, { itemId: item.id, itemName: item.name, targetFolderId, mode });
+      showErrorToast(error);
     }
   };
 
@@ -230,11 +175,7 @@ export const useFileOperations = (containerId: string | undefined) => {
     onComplete: () => void
   ) => {
     if (!containerId || !fileName.trim()) {
-      toast({
-        variant: "destructive",
-        title: "Error",
-        description: "File name is required",
-      });
+      showErrorToast(new Error("File name is required"));
       return;
     }
 
@@ -257,19 +198,11 @@ export const useFileOperations = (containerId: string | undefined) => {
       const targetFolderId = folderId === "root" ? undefined : folderId;
       await graphApi.createNewFile(containerId, fullFileName, targetFolderId);
 
-      toast({
-        title: "Success",
-        description: `${fileInfo.displayName} created successfully`,
-      });
-
+      showSuccessToast("Success", `${fileInfo.displayName} created successfully`);
       onComplete();
     } catch (error) {
-      logger.error("Failed to create new file:", error);
-      toast({
-        variant: "destructive",
-        title: "Error",
-        description: getErrorMessage(error),
-      });
+      logError("Failed to create new file", error, { fileName, fileType, folderId });
+      showErrorToast(error);
       throw error;
     }
   };
@@ -281,12 +214,8 @@ export const useFileOperations = (containerId: string | undefined) => {
       const graphApi = await getGraphApi();
       return await graphApi.getItemDetails(containerId, itemId);
     } catch (error) {
-      logger.error("Failed to get item details:", error);
-      toast({
-        variant: "destructive",
-        title: "Error",
-        description: "Failed to load item details",
-      });
+      logError("Failed to get item details", error, { itemId });
+      showErrorToast(error);
       return null;
     }
   };
@@ -298,12 +227,8 @@ export const useFileOperations = (containerId: string | undefined) => {
       const graphApi = await getGraphApi();
       return await graphApi.getPreviewUrl(containerId, itemId);
     } catch (error) {
-      logger.error("Failed to get preview URL:", error);
-      toast({
-        variant: "destructive",
-        title: "Error",
-        description: "Failed to preview file",
-      });
+      logError("Failed to get preview URL", error, { itemId });
+      showErrorToast(error);
       return null;
     }
   };
@@ -315,12 +240,8 @@ export const useFileOperations = (containerId: string | undefined) => {
       const graphApi = await getGraphApi();
       return await graphApi.getOfficeWebAppUrl(containerId, itemId);
     } catch (error) {
-      logger.error("Failed to get Office Web App URL:", error);
-      toast({
-        variant: "destructive",
-        title: "Error",
-        description: "Failed to open file",
-      });
+      logError("Failed to get Office Web App URL", error, { itemId });
+      showErrorToast(error);
       return null;
     }
   };

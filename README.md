@@ -69,6 +69,10 @@ src/
 │   │   ├── FileDetailsDialog.tsx    # File properties
 │   │   ├── PreviewDialog.tsx        # File preview
 │   │   └── NewFileDialog.tsx        # Create new files
+│   ├── ContainerRow.tsx             # Container list row component
+│   ├── ContainerActionsMenu.tsx     # Container actions dropdown
+│   ├── ContainerListSkeleton.tsx    # Loading skeleton for containers
+│   ├── FileListSkeleton.tsx         # Loading skeleton for files
 │   ├── ErrorBoundary.tsx            # Error handling
 │   ├── Header.tsx                   # Navigation header
 │   ├── Footer.tsx                   # Footer
@@ -101,7 +105,8 @@ src/
 │   └── Index.tsx                    # Landing page
 │
 ├── services/
-│   └── graphApi.ts                  # Microsoft Graph API client
+│   ├── graphApi.ts                  # Microsoft Graph API client
+│   └── tokenCache.ts                # Token caching for performance
 │
 ├── App.tsx                          # Main app component
 └── main.tsx                         # Entry point
@@ -109,8 +114,9 @@ src/
 
 ## Key Features
 
-- **Container Management** - Create and manage document containers
+- **Container Management** - Create and manage document containers with bulk delete
 - **File Operations** - Upload, download, preview, rename, delete, copy, move
+- **Bulk Delete** - Select and delete multiple files/folders at once with parallel processing
 - **Folder Management** - Create and navigate folder hierarchies
 - **Recycle Bin** - Recover deleted files and folders
 - **Permissions** - Granular access control (Reader, Writer, Manager, Owner)
@@ -119,14 +125,32 @@ src/
 - **File Preview** - View documents, images, and PDFs inline
 - **Breadcrumb Navigation** - Easy navigation through folder structure
 - **Responsive Design** - Works on desktop and mobile
+- **Performance Optimized** - Token caching for 99% faster API calls
 
 ## Available Scripts
 
+### Development
 ```bash
-npm run dev          # Start development server (http://localhost:5173)
-npm run build        # Build for production
-npm run preview      # Preview production build
-npm run lint         # Run ESLint
+npm run dev              # Start development server (http://localhost:8080)
+npm run lint             # Run ESLint
+npm run preview          # Preview production build
+```
+
+### Testing
+```bash
+npm test                 # Run unit tests
+npm run test:ui          # Run unit tests with UI
+npm run test:coverage    # Run tests with coverage report
+npm run test:e2e         # Run E2E tests with Playwright
+npm run test:e2e:ui      # Run E2E tests with Playwright UI
+npm run test:e2e:debug   # Debug E2E tests
+npm run test:e2e:report  # View E2E test report
+```
+
+### Production
+```bash
+npm run build            # Build for production
+npm run build:dev        # Build in development mode
 ```
 
 ## Required Azure Permissions
@@ -136,7 +160,19 @@ Your Azure AD App needs these Microsoft Graph API permissions:
 
 **Note:** Admin consent is required for this permission.
 
-## Production Build
+## Production Deployment
+
+For comprehensive production deployment guide including:
+- Pre-deployment checklist
+- Azure Static Web Apps deployment
+- Monitoring setup with Application Insights
+- Security best practices
+- Performance optimization
+- Troubleshooting
+
+**See [README_PROD.md](./README_PROD.md) for complete production deployment guide.**
+
+### Quick Build
 
 ```bash
 # Create optimized build

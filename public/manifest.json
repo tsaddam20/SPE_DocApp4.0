@@ -1,0 +1,14 @@
+{
+  "name": "SharePoint Embedded Document Management",
+  "short_name": "SPE Docs",
+  "description": "Secure document management powered by SharePoint Embedded",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#0078D4",
+  "orientation": "portrait-primary",
+  "icons": [],
+  "categories": ["productivity", "business"],
+  "scope": "/",
+  "prefer_related_applications": false
+}

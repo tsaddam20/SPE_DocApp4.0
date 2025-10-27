@@ -1,8 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
-import { useMsal } from "@azure/msal-react";
-import { GraphApiService, Container } from "@/services/graphApi";
-import { graphScopes } from "@/config/msal";
-import { formatDateTime, getErrorMessage, isConsentError, isForbiddenError } from "@/lib/utils";
+import { Container } from "@/services/graphApi";
+import { getErrorMessage, isConsentError, isForbiddenError } from "@/lib/utils";
 import { Header } from "@/components/Header";
 import { SkipToContent } from "@/components/SkipToContent";
 import { Button } from "@/components/ui/button";
@@ -11,22 +9,18 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Plus, Folder, Loader2, Shield, Trash2, MoreVertical, Edit3, Search } from "lucide-react";
+import { Plus, Folder, Loader2, Trash2, Search } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 import { useNavigate } from "react-router-dom";
 import { useDebounce } from "@/hooks/useDebounce";
 import { PermissionsDialog } from "@/components/PermissionsDialog";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { Checkbox } from "@/components/ui/checkbox";
-import { logger } from "@/lib/logger";
+import { ContainerRow } from "@/components/ContainerRow";
+import { useGraphApi } from "@/hooks/useGraphApi";
+import { logError, showSuccessToast } from "@/lib/errorHandler";
 
 export const Dashboard = () => {
-  const { instance, accounts } = useMsal();
+  const { getGraphApi } = useGraphApi();
   const navigate = useNavigate();
   const [containers, setContainers] = useState<Container[]>([]);
   const [loading, setLoading] = useState(true);
@@ -51,27 +45,15 @@ export const Dashboard = () => {
   const debouncedSearchQuery = useDebounce(searchQuery, 500);
 
   const loadContainers = useCallback(async () => {
-    if (!accounts[0]) return;
-
     try {
       setLoading(true);
-
-      // Set active account if not already set
-      if (!instance.getActiveAccount() && accounts[0]) {
-        instance.setActiveAccount(accounts[0]);
-      }
-
-      const response = await instance.acquireTokenSilent({
-        scopes: graphScopes.fileStorage,
-        account: accounts[0],
-      });
-
-      const graphApi = new GraphApiService(response.accessToken);
+      const graphApi = await getGraphApi();
       const containersList = await graphApi.listContainers();
       setContainers(containersList);
     } catch (error: unknown) {
-      logger.error("Failed to load containers", error);
+      logError("Failed to load containers", error);
 
+      // Special error handling for consent and forbidden errors
       if (isConsentError(error)) {
         toast({
           variant: "destructive",
@@ -94,13 +76,11 @@ export const Dashboard = () => {
     } finally {
       setLoading(false);
     }
-  }, [accounts, instance]);
+  }, [getGraphApi]);
 
   useEffect(() => {
-    if (accounts[0]) {
-      loadContainers();
-    }
-  }, [accounts, loadContainers]);
+    loadContainers();
+  }, [loadContainers]);
 
   const handleSearch = useCallback(async () => {
     if (!searchQuery.trim()) {
@@ -110,17 +90,11 @@ export const Dashboard = () => {
 
     try {
       setSearching(true);
-
-      const response = await instance.acquireTokenSilent({
-        scopes: graphScopes.fileStorage,
-        account: accounts[0],
-      });
-
-      const graphApi = new GraphApiService(response.accessToken);
+      const graphApi = await getGraphApi();
       const searchResults = await graphApi.searchContainers(searchQuery);
       setContainers(searchResults);
     } catch (error: unknown) {
-      logger.error("Search failed:", error);
+      logError("Search failed", error, { searchQuery });
       toast({
         variant: "destructive",
         title: "Error",
@@ -129,7 +103,7 @@ export const Dashboard = () => {
     } finally {
       setSearching(false);
     }
-  }, [searchQuery, loadContainers, instance, accounts]);
+  }, [searchQuery, loadContainers, getGraphApi]);
 
   // Automatic debounced search
   useEffect(() => {
@@ -159,24 +133,16 @@ export const Dashboard = () => {
 
     try {
       setCreating(true);
-      const response = await instance.acquireTokenSilent({
-        scopes: graphScopes.fileStorage,
-        account: accounts[0],
-      });
-
-      const graphApi = new GraphApiService(response.accessToken);
+      const graphApi = await getGraphApi();
       await graphApi.createContainer(newContainer.name, newContainer.description);
 
-      toast({
-        title: "Success",
-        description: "Container created successfully",
-      });
+      showSuccessToast("Success", "Container created successfully");
 
       setDialogOpen(false);
       setNewContainer({ name: "", description: "" });
       loadContainers();
     } catch (error: unknown) {
-      logger.error("Failed to create container", error);
+      logError("Failed to create container", error, { containerName: newContainer.name });
 
       if (isConsentError(error)) {
         toast({
@@ -225,28 +191,20 @@ export const Dashboard = () => {
     }
 
     try {
-      const response = await instance.acquireTokenSilent({
-        scopes: graphScopes.fileStorage,
-        account: accounts[0],
-      });
-
-      const graphApi = new GraphApiService(response.accessToken);
+      const graphApi = await getGraphApi();
       await graphApi.updateContainer(
         renamingContainer.id,
         newContainerName,
         newContainerDesc
       );
 
-      toast({
-        title: "Success",
-        description: "Container updated successfully",
-      });
+      showSuccessToast("Success", "Container updated successfully");
 
       setRenameDialogOpen(false);
       setRenamingContainer(null);
       loadContainers();
     } catch (error: unknown) {
-      logger.error("Failed to rename container", error);
+      logError("Failed to rename container", error, { containerId: renamingContainer.id, newName: newContainerName });
       toast({
         variant: "destructive",
         title: "Error",
@@ -266,24 +224,16 @@ export const Dashboard = () => {
 
     try {
       setDeleting(true);
-      const response = await instance.acquireTokenSilent({
-        scopes: graphScopes.fileStorage,
-        account: accounts[0],
-      });
-
-      const graphApi = new GraphApiService(response.accessToken);
+      const graphApi = await getGraphApi();
       await graphApi.deleteContainer(containerToDelete.id);
 
-      toast({
-        title: "Success",
-        description: "Container deleted successfully",
-      });
+      showSuccessToast("Success", "Container deleted successfully");
 
       setDeleteDialogOpen(false);
       setContainerToDelete(null);
       loadContainers();
     } catch (error: unknown) {
-      logger.error("Failed to delete container", error);
+      logError("Failed to delete container", error, { containerId: containerToDelete.id });
       toast({
         variant: "destructive",
         title: "Error",
@@ -305,12 +255,7 @@ export const Dashboard = () => {
     setDeleting(true);
 
     try {
-      const response = await instance.acquireTokenSilent({
-        scopes: graphScopes.fileStorage,
-        account: accounts[0],
-      });
-
-      const graphApi = new GraphApiService(response.accessToken);
+      const graphApi = await getGraphApi();
 
       // Delete all selected containers
       const deletePromises = selectedContainers.map(containerId =>
@@ -319,17 +264,14 @@ export const Dashboard = () => {
 
       await Promise.all(deletePromises);
 
-      toast({
-        title: "Success",
-        description: `Successfully deleted ${selectedContainers.length} container(s)`,
-      });
+      showSuccessToast("Success", `Successfully deleted ${selectedContainers.length} container(s)`);
 
       // Clear selection and reload
       setSelectedContainers([]);
       setBulkDeleteDialogOpen(false);
       loadContainers();
     } catch (error: unknown) {
-      logger.error("Failed to delete containers", error);
+      logError("Failed to delete containers", error, { containerCount: selectedContainers.length });
       toast({
         variant: "destructive",
         title: "Error",
@@ -487,61 +429,22 @@ export const Dashboard = () => {
                 </thead>
                 <tbody>
                   {containers.map((container) => (
-                    <tr
+                    <ContainerRow
                       key={container.id}
-                      className="border-b last:border-0 hover:bg-muted/30 transition-colors group cursor-pointer"
-                      onClick={() => openContainer(container)}
-                    >
-                      <td className="py-3 px-4" onClick={(e) => e.stopPropagation()}>
-                        <Checkbox
-                          checked={selectedContainers.includes(container.id)}
-                          onCheckedChange={(checked) => {
-                            if (checked) {
-                              setSelectedContainers([...selectedContainers, container.id]);
-                            } else {
-                              setSelectedContainers(selectedContainers.filter(id => id !== container.id));
-                            }
-                          }}
-                        />
-                      </td>
-                      <td className="py-3 px-4">
-                        <p className="font-medium hover:underline">{container.displayName}</p>
-                      </td>
-                      <td className="py-3 px-4 text-sm text-muted-foreground">
-                        {container.description || "—"}
-                      </td>
-                      <td className="py-3 px-4 text-sm text-muted-foreground">
-                        {formatDateTime(container.createdDateTime)}
-                      </td>
-                      <td className="py-3 px-4" onClick={(e) => e.stopPropagation()}>
-                        <div className="flex items-center gap-2 justify-end">
-                          <DropdownMenu>
-                            <DropdownMenuTrigger asChild>
-                              <Button variant="ghost" size="sm" className="h-8 w-8 p-0" aria-label="Container options">
-                                <MoreVertical className="h-4 w-4" />
-                              </Button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end">
-                              <DropdownMenuItem onClick={(e) => handleRenameContainer(container, e)}>
-                                <Edit3 className="h-4 w-4 mr-2" />
-                                Rename
-                              </DropdownMenuItem>
-                              <DropdownMenuItem onClick={(e) => handleManagePermissions(container, e)}>
-                                <Shield className="h-4 w-4 mr-2" />
-                                Manage Permissions
-                              </DropdownMenuItem>
-                              <DropdownMenuItem
-                                onClick={(e) => handleDeleteContainer(container, e)}
-                                className="text-destructive focus:text-destructive"
-                              >
-                                <Trash2 className="h-4 w-4 mr-2" />
-                                Delete
-                              </DropdownMenuItem>
-                            </DropdownMenuContent>
-                          </DropdownMenu>
-                        </div>
-                      </td>
-                    </tr>
+                      container={container}
+                      isSelected={selectedContainers.includes(container.id)}
+                      onToggleSelect={(checked) => {
+                        if (checked) {
+                          setSelectedContainers([...selectedContainers, container.id]);
+                        } else {
+                          setSelectedContainers(selectedContainers.filter(id => id !== container.id));
+                        }
+                      }}
+                      onOpenContainer={() => openContainer(container)}
+                      onRename={(e) => handleRenameContainer(container, e)}
+                      onManagePermissions={(e) => handleManagePermissions(container, e)}
+                      onDelete={(e) => handleDeleteContainer(container, e)}
+                    />
                   ))}
                 </tbody>
               </table>

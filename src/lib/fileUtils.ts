@@ -16,10 +16,12 @@ export const formatFileSize = (bytes?: number): string => {
 export const validatePreviewUrl = (url: string): boolean => {
   try {
     const urlObj = new URL(url);
+    const hostname = urlObj.hostname;
     return (
-      urlObj.hostname.endsWith(".sharepoint.com") ||
-      urlObj.hostname.endsWith(".microsoft.com") ||
-      urlObj.hostname.endsWith(".office.com")
+      hostname === "office.com" ||
+      hostname.endsWith(".sharepoint.com") ||
+      hostname.endsWith(".microsoft.com") ||
+      hostname.endsWith(".office.com")
     );
   } catch {
     return false;

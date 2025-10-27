@@ -1,8 +1,8 @@
 import { useState, useEffect, useCallback } from "react";
-import { useMsal } from "@azure/msal-react";
-import { GraphApiService, RecycleBinItem } from "@/services/graphApi";
-import { graphScopes } from "@/config/msal";
-import { formatDateTime, getErrorMessage } from "@/lib/utils";
+import { RecycleBinItem } from "@/services/graphApi";
+import { formatDateTime } from "@/lib/utils";
+import { logError, showErrorToast, showSuccessToast } from "@/lib/errorHandler";
+import { useGraphApi } from "@/hooks/useGraphApi";
 import {
   Dialog,
   DialogContent,
@@ -44,8 +44,6 @@ import {
 import { Icon } from "@fluentui/react/lib/Icon";
 import { getFileTypeIconProps } from "@fluentui/react-file-type-icons";
 import { Folder24Filled } from "@fluentui/react-icons";
-import { toast } from "@/hooks/use-toast";
-import { logger } from "@/lib/logger";
 import { Card, CardContent } from "@/components/ui/card";
 
 interface RecycleBinDialogProps {
@@ -61,7 +59,7 @@ export const RecycleBinDialog = ({
   containerId,
   containerName
 }: RecycleBinDialogProps) => {
-  const { instance, accounts } = useMsal();
+  const { getGraphApi, accounts } = useGraphApi();
   const [items, setItems] = useState<RecycleBinItem[]>([]);
   const [filteredItems, setFilteredItems] = useState<RecycleBinItem[]>([]);
   const [loading, setLoading] = useState(false);
@@ -72,6 +70,35 @@ export const RecycleBinDialog = ({
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [itemToDelete, setItemToDelete] = useState<RecycleBinItem | null>(null);
   const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
+  const [currentUserRole, setCurrentUserRole] = useState<string | null>(null);
+
+  // Load current user's role from container permissions
+  const loadCurrentUserRole = useCallback(async () => {
+    if (!accounts[0]) return;
+
+    try {
+      const graphApi = await getGraphApi();
+      const permissions = await graphApi.listContainerPermissions(containerId);
+
+      // Find current user's role
+      const currentUserEmail = accounts[0]?.username?.toLowerCase();
+      const currentUserPerm = permissions.find(
+        (p) =>
+          p.grantedToV2?.user?.email?.toLowerCase() === currentUserEmail ||
+          p.grantedToV2?.user?.userPrincipalName?.toLowerCase() === currentUserEmail
+      );
+
+      if (currentUserPerm && currentUserPerm.roles.length > 0) {
+        setCurrentUserRole(currentUserPerm.roles[0].toLowerCase());
+      } else {
+        setCurrentUserRole(null);
+      }
+    } catch (error) {
+      logError("Failed to load user role for recycle bin", error, { containerId });
+      // Don't show error toast here, just set role to null (read-only mode)
+      setCurrentUserRole(null);
+    }
+  }, [accounts, getGraphApi, containerId]);
 
   // Load recycle bin items
   const loadRecycleBinItems = useCallback(async () => {
@@ -80,32 +107,18 @@ export const RecycleBinDialog = ({
     try {
       setLoading(true);
 
-      const response = await instance.acquireTokenSilent({
-        scopes: graphScopes.fileStorage,
-        account: accounts[0],
-      });
-
-      const graphApi = new GraphApiService(response.accessToken);
+      const graphApi = await getGraphApi();
       const recycleBinItems = await graphApi.listRecycleBinItems(containerId);
-
-      // Debug: Log first item to see what properties are available
-      if (recycleBinItems.length > 0) {
-        logger.info("Sample recycle bin item:", recycleBinItems[0]);
-      }
 
       setItems(recycleBinItems);
       setFilteredItems(recycleBinItems);
     } catch (error: unknown) {
-      logger.error("Failed to load recycle bin items", error);
-      toast({
-        variant: "destructive",
-        title: "Error",
-        description: getErrorMessage(error),
-      });
+      logError("Failed to load recycle bin items", error, { containerId });
+      showErrorToast(error);
     } finally {
       setLoading(false);
     }
-  }, [accounts, instance, containerId]);
+  }, [accounts, getGraphApi, containerId]);
 
   // Filter items based on search query
   useEffect(() => {
@@ -120,14 +133,26 @@ export const RecycleBinDialog = ({
     }
   }, [searchQuery, items]);
 
-  // Load items when dialog opens
+  // Load items and user role when dialog opens
   useEffect(() => {
     if (open) {
+      loadCurrentUserRole();
       loadRecycleBinItems();
       setSearchQuery("");
       setSelectedItems([]);
     }
-  }, [open, loadRecycleBinItems]);
+  }, [open, loadCurrentUserRole, loadRecycleBinItems]);
+
+  // Check if current user can manage recycle bin (restore/delete)
+  const canManageRecycleBin = () => {
+    if (!currentUserRole) return false;
+
+    const role = currentUserRole.toLowerCase();
+
+    // Writers, Managers, and Owners can restore/delete from recycle bin
+    // Readers can only view
+    return role === "writer" || role === "manager" || role === "owner" || role === "principalowner";
+  };
 
   // Calculate days until permanent deletion (default 93 days retention)
   const getDaysRemaining = (deletedDateTime: string) => {
@@ -175,29 +200,17 @@ export const RecycleBinDialog = ({
     try {
       setRestoring(true);
 
-      const response = await instance.acquireTokenSilent({
-        scopes: graphScopes.fileStorage,
-        account: accounts[0],
-      });
-
-      const graphApi = new GraphApiService(response.accessToken);
+      const graphApi = await getGraphApi();
       // Use bulk API with single item ID
       await graphApi.restoreRecycleBinItems(containerId, [item.id]);
 
-      toast({
-        title: "Success",
-        description: `"${item.name}" has been restored`,
-      });
+      showSuccessToast("Success", `"${item.name}" has been restored`);
 
       // Reload items
       await loadRecycleBinItems();
     } catch (error: unknown) {
-      logger.error("Failed to restore item", error);
-      toast({
-        variant: "destructive",
-        title: "Error",
-        description: getErrorMessage(error),
-      });
+      logError("Failed to restore item", error, { itemId: item.id, itemName: item.name });
+      showErrorToast(error);
     } finally {
       setRestoring(false);
     }
@@ -210,30 +223,18 @@ export const RecycleBinDialog = ({
     try {
       setRestoring(true);
 
-      const response = await instance.acquireTokenSilent({
-        scopes: graphScopes.fileStorage,
-        account: accounts[0],
-      });
-
-      const graphApi = new GraphApiService(response.accessToken);
+      const graphApi = await getGraphApi();
 
       // Use bulk API with array of item IDs
       await graphApi.restoreRecycleBinItems(containerId, selectedItems);
 
-      toast({
-        title: "Success",
-        description: `${selectedItems.length} item(s) have been restored`,
-      });
+      showSuccessToast("Success", `${selectedItems.length} item(s) have been restored`);
 
       setSelectedItems([]);
       await loadRecycleBinItems();
     } catch (error: unknown) {
-      logger.error("Failed to restore items", error);
-      toast({
-        variant: "destructive",
-        title: "Error",
-        description: getErrorMessage(error),
-      });
+      logError("Failed to restore items", error, { count: selectedItems.length });
+      showErrorToast(error);
     } finally {
       setRestoring(false);
     }
@@ -251,30 +252,18 @@ export const RecycleBinDialog = ({
     try {
       setDeleting(true);
 
-      const response = await instance.acquireTokenSilent({
-        scopes: graphScopes.fileStorage,
-        account: accounts[0],
-      });
-
-      const graphApi = new GraphApiService(response.accessToken);
+      const graphApi = await getGraphApi();
       // Use bulk API with single item ID
       await graphApi.permanentlyDeleteRecycleBinItems(containerId, [itemToDelete.id]);
 
-      toast({
-        title: "Success",
-        description: `"${itemToDelete.name}" has been permanently deleted`,
-      });
+      showSuccessToast("Success", `"${itemToDelete.name}" has been permanently deleted`);
 
       setConfirmDeleteOpen(false);
       setItemToDelete(null);
       await loadRecycleBinItems();
     } catch (error: unknown) {
-      logger.error("Failed to permanently delete item", error);
-      toast({
-        variant: "destructive",
-        title: "Error",
-        description: getErrorMessage(error),
-      });
+      logError("Failed to permanently delete item", error, { itemId: itemToDelete.id, itemName: itemToDelete.name });
+      showErrorToast(error);
     } finally {
       setDeleting(false);
     }
@@ -292,31 +281,19 @@ export const RecycleBinDialog = ({
     try {
       setDeleting(true);
 
-      const response = await instance.acquireTokenSilent({
-        scopes: graphScopes.fileStorage,
-        account: accounts[0],
-      });
-
-      const graphApi = new GraphApiService(response.accessToken);
+      const graphApi = await getGraphApi();
 
       // Use bulk API with array of item IDs
       await graphApi.permanentlyDeleteRecycleBinItems(containerId, selectedItems);
 
-      toast({
-        title: "Success",
-        description: `${selectedItems.length} item(s) have been permanently deleted`,
-      });
+      showSuccessToast("Success", `${selectedItems.length} item(s) have been permanently deleted`);
 
       setSelectedItems([]);
       setBulkDeleteOpen(false);
       await loadRecycleBinItems();
     } catch (error: unknown) {
-      logger.error("Failed to permanently delete items", error);
-      toast({
-        variant: "destructive",
-        title: "Error",
-        description: getErrorMessage(error),
-      });
+      logError("Failed to permanently delete items", error, { count: selectedItems.length });
+      showErrorToast(error);
     } finally {
       setDeleting(false);
     }
@@ -331,9 +308,23 @@ export const RecycleBinDialog = ({
               <Trash2 className="h-5 w-5" />
               Recycle Bin - {containerName}
             </DialogTitle>
-            <DialogDescription>
-              Deleted items are kept for 93 days before permanent deletion.
-              You can restore or permanently delete items from here.
+            <DialogDescription asChild>
+              <div className="space-y-2">
+                <div>
+                  Deleted items are kept for 93 days before permanent deletion.
+                  {canManageRecycleBin()
+                    ? " You can restore or permanently delete items from here."
+                    : " You can view deleted items but cannot restore or delete them."}
+                </div>
+                {currentUserRole && (
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm text-muted-foreground">Your role:</span>
+                    <Badge variant="outline" className="text-xs">
+                      {currentUserRole.toUpperCase()}
+                    </Badge>
+                  </div>
+                )}
+              </div>
             </DialogDescription>
           </DialogHeader>
 
@@ -352,7 +343,7 @@ export const RecycleBinDialog = ({
             </div>
 
             {/* Bulk Actions */}
-            {selectedItems.length > 0 && (
+            {selectedItems.length > 0 && canManageRecycleBin() && (
               <div className="flex gap-2">
                 <Button
                   variant="outline"
@@ -409,18 +400,20 @@ export const RecycleBinDialog = ({
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead className="w-12">
-                      <Checkbox
-                        checked={selectedItems.length === filteredItems.length}
-                        onCheckedChange={(checked) => {
-                          if (checked) {
-                            setSelectedItems(filteredItems.map(item => item.id));
-                          } else {
-                            setSelectedItems([]);
-                          }
-                        }}
-                      />
-                    </TableHead>
+                    {canManageRecycleBin() && (
+                      <TableHead className="w-12">
+                        <Checkbox
+                          checked={selectedItems.length === filteredItems.length && filteredItems.length > 0}
+                          onCheckedChange={(checked) => {
+                            if (checked) {
+                              setSelectedItems(filteredItems.map(item => item.id));
+                            } else {
+                              setSelectedItems([]);
+                            }
+                          }}
+                        />
+                      </TableHead>
+                    )}
                     <TableHead>Name</TableHead>
                     <TableHead>Size</TableHead>
                     <TableHead>Deleted</TableHead>
@@ -436,18 +429,20 @@ export const RecycleBinDialog = ({
 
                     return (
                       <TableRow key={item.id}>
-                        <TableCell onClick={(e) => e.stopPropagation()}>
-                          <Checkbox
-                            checked={selectedItems.includes(item.id)}
-                            onCheckedChange={(checked) => {
-                              if (checked) {
-                                setSelectedItems([...selectedItems, item.id]);
-                              } else {
-                                setSelectedItems(selectedItems.filter(id => id !== item.id));
-                              }
-                            }}
-                          />
-                        </TableCell>
+                        {canManageRecycleBin() && (
+                          <TableCell onClick={(e) => e.stopPropagation()}>
+                            <Checkbox
+                              checked={selectedItems.includes(item.id)}
+                              onCheckedChange={(checked) => {
+                                if (checked) {
+                                  setSelectedItems([...selectedItems, item.id]);
+                                } else {
+                                  setSelectedItems(selectedItems.filter(id => id !== item.id));
+                                }
+                              }}
+                            />
+                          </TableCell>
+                        )}
                         <TableCell>
                           <div className="flex items-center gap-2">
                             {getFileIcon(item)}
@@ -473,28 +468,32 @@ export const RecycleBinDialog = ({
                           </Badge>
                         </TableCell>
                         <TableCell onClick={(e) => e.stopPropagation()}>
-                          <div className="flex justify-end gap-2">
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() => handleRestore(item)}
-                              disabled={restoring || deleting}
-                              className="gap-1"
-                            >
-                              <RotateCcw className="h-3 w-3" />
-                              Restore
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => handlePermanentDelete(item)}
-                              disabled={restoring || deleting}
-                              className="gap-1 text-destructive hover:text-destructive"
-                            >
-                              <Trash2 className="h-3 w-3" />
-                              Delete
-                            </Button>
-                          </div>
+                          {canManageRecycleBin() ? (
+                            <div className="flex justify-end gap-2">
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => handleRestore(item)}
+                                disabled={restoring || deleting}
+                                className="gap-1"
+                              >
+                                <RotateCcw className="h-3 w-3" />
+                                Restore
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => handlePermanentDelete(item)}
+                                disabled={restoring || deleting}
+                                className="gap-1 text-destructive hover:text-destructive"
+                              >
+                                <Trash2 className="h-3 w-3" />
+                                Delete
+                              </Button>
+                            </div>
+                          ) : (
+                            <span className="text-xs text-muted-foreground text-right block">—</span>
+                          )}
                         </TableCell>
                       </TableRow>
                     );
@@ -512,6 +511,15 @@ export const RecycleBinDialog = ({
                 <span>Items are permanently deleted after 93 days</span>
               </div>
               <span>{filteredItems.length} of {items.length} item(s)</span>
+            </div>
+          )}
+
+          {/* Message for users without permissions */}
+          {!canManageRecycleBin() && !loading && (
+            <div className="border rounded-lg p-4 text-center bg-muted/50">
+              <p className="text-sm text-muted-foreground">
+                You need Writer, Manager, or Owner role to restore or delete items from the recycle bin.
+              </p>
             </div>
           )}
 

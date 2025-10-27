@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { LogOut, Loader2 } from "lucide-react";
 import { logger } from "@/lib/logger";
+import { tokenCache } from "@/services/tokenCache";
 import { useState } from "react";
 import {
   DropdownMenu,
@@ -23,6 +24,10 @@ export const Header = () => {
       setIsLoggingOut(true);
       const account = accounts[0];
 
+      // Clear token cache before logout
+      tokenCache.clearCache();
+      logger.info("Token cache cleared on logout");
+
       // Microsoft recommended approach: Use logoutRedirect
       // This clears both local cache AND server session
       await instance.logoutRedirect({
@@ -33,6 +38,7 @@ export const Header = () => {
       logger.error("Logout failed", error);
       setIsLoggingOut(false);
       // Fallback: clear cache and redirect
+      tokenCache.clearCache();
       localStorage.clear();
       sessionStorage.clear();
       window.location.href = "/";
@@ -49,7 +55,7 @@ export const Header = () => {
           className="text-xl font-semibold text-gray-900 cursor-pointer hover:text-primary transition-colors"
           onClick={() => navigate("/dashboard")}
         >
-          Sharepoint Embedded App
+          SharePoint Embedded App
         </h1>
 
         <DropdownMenu>

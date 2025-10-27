@@ -1,7 +1,6 @@
 /**
  * Logging utility for development and production environments
  * In production, console statements are suppressed
- * Can be extended to send logs to monitoring services
  */
 
 type LogLevel = 'log' | 'info' | 'warn' | 'error' | 'debug';
@@ -21,7 +20,6 @@ class Logger {
     switch (level) {
       case 'error':
         console.error(prefix, message, data);
-        // TODO: Send to monitoring service (e.g., Sentry, Application Insights)
         break;
       case 'warn':
         console.warn(prefix, message, data);

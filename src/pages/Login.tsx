@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Footer } from "@/components/Footer";
 import { toast } from "@/hooks/use-toast";
-import { logger } from "@/lib/logger";
+import { getFriendlyErrorMessage, logError } from "@/lib/errorHandler";
 import { useState } from "react";
 import { Loader2 } from "lucide-react";
 
@@ -17,12 +17,14 @@ export const Login = () => {
       setIsLoggingIn(true);
       await instance.loginRedirect(loginRequest);
     } catch (error) {
-      logger.error("Login failed", error);
+      logError("Login failed", error);
+      const friendlyError = getFriendlyErrorMessage(error);
+
       setIsLoggingIn(false);
       toast({
-        variant: "destructive",
-        title: "Login Failed",
-        description: "Unable to sign in. Please try again.",
+        variant: friendlyError.severity === 'error' ? "destructive" : "default",
+        title: friendlyError.title,
+        description: friendlyError.message,
       });
     }
   };

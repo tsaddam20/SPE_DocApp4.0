@@ -1,9 +1,7 @@
 import { useState, useEffect, useMemo, useCallback } from "react";
-import { useMsal } from "@azure/msal-react";
-import { GraphApiService, Permission } from "@/services/graphApi";
-import { graphScopes } from "@/config/msal";
-import { getErrorMessage } from "@/lib/utils";
-import { logger } from "@/lib/logger";
+import { Permission } from "@/services/graphApi";
+import { logError, showErrorToast, showSuccessToast } from "@/lib/errorHandler";
+import { useGraphApi } from "@/hooks/useGraphApi";
 import {
   Dialog,
   DialogContent,
@@ -33,7 +31,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Loader2, Trash2, UserPlus, Edit2, Search, ChevronLeft, ChevronRight } from "lucide-react";
-import { toast } from "@/hooks/use-toast";
+import { toast } from "@/hooks/use-toast"; // Keep for non-error messages
 
 interface PermissionsDialogProps {
   open: boolean;
@@ -54,7 +52,7 @@ export const PermissionsDialog = ({
   title,
   type,
 }: PermissionsDialogProps) => {
-  const { instance, accounts } = useMsal();
+  const { getGraphApi, accounts } = useGraphApi();
   const [permissions, setPermissions] = useState<Permission[]>([]);
   const [loading, setLoading] = useState(false);
   const [adding, setAdding] = useState(false);
@@ -78,12 +76,7 @@ export const PermissionsDialog = ({
   const loadPermissions = useCallback(async () => {
     try {
       setLoading(true);
-      const response = await instance.acquireTokenSilent({
-        scopes: graphScopes.fileStorage,
-        account: accounts[0],
-      });
-
-      const graphApi = new GraphApiService(response.accessToken);
+      const graphApi = await getGraphApi();
       let perms: Permission[];
       let containerPerms: Permission[] = [];
 
@@ -110,7 +103,7 @@ export const PermissionsDialog = ({
           // Merge: direct permissions first, then inherited
           perms = [...perms, ...containerPerms];
         } catch (error) {
-          logger.error("Failed to load container permissions for item:", error);
+          logError("Failed to load container permissions for item", error, { driveId, itemId });
         }
       } else {
         perms = [];
@@ -132,16 +125,12 @@ export const PermissionsDialog = ({
         setCurrentUserRole(null);
       }
     } catch (error) {
-      logger.error("Failed to load permissions:", error);
-      toast({
-        variant: "destructive",
-        title: "Error",
-        description: "Failed to load permissions",
-      });
+      logError("Failed to load permissions", error, { type, containerId, driveId, itemId });
+      showErrorToast(error);
     } finally {
       setLoading(false);
     }
-  }, [instance, accounts, type, containerId, driveId, itemId]);
+  }, [getGraphApi, accounts, type, containerId, driveId, itemId]);
 
   useEffect(() => {
     if (open) {
@@ -217,12 +206,7 @@ export const PermissionsDialog = ({
 
     try {
       setAdding(true);
-      const response = await instance.acquireTokenSilent({
-        scopes: graphScopes.fileStorage,
-        account: accounts[0],
-      });
-
-      const graphApi = new GraphApiService(response.accessToken);
+      const graphApi = await getGraphApi();
 
       if (type === "container" && containerId) {
         await graphApi.addContainerPermission(
@@ -239,22 +223,15 @@ export const PermissionsDialog = ({
         );
       }
 
-      toast({
-        title: "Success",
-        description: "Permission added successfully",
-      });
+      showSuccessToast("Success", "Permission added successfully");
 
       setShowAddForm(false);
       setNewUserEmail("");
       setNewUserRole(type === "item" ? "read" : "reader");
       loadPermissions();
     } catch (error: unknown) {
-      logger.error("Failed to add permission:", error);
-      toast({
-        variant: "destructive",
-        title: "Error",
-        description: getErrorMessage(error),
-      });
+      logError("Failed to add permission", error, { type, email: newUserEmail, role: newUserRole });
+      showErrorToast(error);
     } finally {
       setAdding(false);
     }
@@ -269,12 +246,7 @@ export const PermissionsDialog = ({
     if (!editingPermission) return;
 
     try {
-      const response = await instance.acquireTokenSilent({
-        scopes: graphScopes.fileStorage,
-        account: accounts[0],
-      });
-
-      const graphApi = new GraphApiService(response.accessToken);
+      const graphApi = await getGraphApi();
 
       if (type === "container" && containerId) {
         await graphApi.updateContainerPermission(
@@ -292,20 +264,13 @@ export const PermissionsDialog = ({
         return;
       }
 
-      toast({
-        title: "Success",
-        description: "Permission updated successfully",
-      });
+      showSuccessToast("Success", "Permission updated successfully");
 
       setEditingPermission(null);
       loadPermissions();
     } catch (error: unknown) {
-      logger.error("Failed to update permission:", error);
-      toast({
-        variant: "destructive",
-        title: "Error",
-        description: getErrorMessage(error),
-      });
+      logError("Failed to update permission", error, { permissionId: editingPermission?.id, newRole: editRole });
+      showErrorToast(error);
     }
   };
 
@@ -318,12 +283,7 @@ export const PermissionsDialog = ({
     if (!permissionToDelete) return;
 
     try {
-      const response = await instance.acquireTokenSilent({
-        scopes: graphScopes.fileStorage,
-        account: accounts[0],
-      });
-
-      const graphApi = new GraphApiService(response.accessToken);
+      const graphApi = await getGraphApi();
 
       if (type === "container" && containerId) {
         await graphApi.deleteContainerPermission(containerId, permissionToDelete.id);
@@ -331,21 +291,14 @@ export const PermissionsDialog = ({
         await graphApi.deleteItemPermission(driveId, itemId, permissionToDelete.id);
       }
 
-      toast({
-        title: "Success",
-        description: "Permission removed successfully",
-      });
+      showSuccessToast("Success", "Permission removed successfully");
 
       setDeleteDialogOpen(false);
       setPermissionToDelete(null);
       loadPermissions();
     } catch (error: unknown) {
-      logger.error("Failed to delete permission:", error);
-      toast({
-        variant: "destructive",
-        title: "Error",
-        description: getErrorMessage(error),
-      });
+      logError("Failed to delete permission", error, { permissionId: permissionToDelete?.id });
+      showErrorToast(error);
     }
   };
 
@@ -354,12 +307,7 @@ export const PermissionsDialog = ({
 
     try {
       setBulkDeleting(true);
-      const response = await instance.acquireTokenSilent({
-        scopes: graphScopes.fileStorage,
-        account: accounts[0],
-      });
-
-      const graphApi = new GraphApiService(response.accessToken);
+      const graphApi = await getGraphApi();
 
       // Delete all selected permissions
       const deletePromises = Array.from(selectedPermissions).map((permissionId) => {
@@ -373,20 +321,13 @@ export const PermissionsDialog = ({
 
       await Promise.all(deletePromises);
 
-      toast({
-        title: "Success",
-        description: `${selectedPermissions.size} permission(s) removed successfully`,
-      });
+      showSuccessToast("Success", `${selectedPermissions.size} permission(s) removed successfully`);
 
       setSelectedPermissions(new Set());
       loadPermissions();
     } catch (error: unknown) {
-      logger.error("Failed to delete permissions:", error);
-      toast({
-        variant: "destructive",
-        title: "Error",
-        description: getErrorMessage(error),
-      });
+      logError("Failed to delete permissions", error, { count: selectedPermissions.size });
+      showErrorToast(error);
     } finally {
       setBulkDeleting(false);
     }
@@ -413,7 +354,7 @@ export const PermissionsDialog = ({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-3xl max-h-[80vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Manage Permissions</DialogTitle>
+          <DialogTitle>{canManagePermissions() ? "Manage Permissions" : "View Members"}</DialogTitle>
           <DialogDescription asChild>
             <div className="space-y-2">
               <div>{title}</div>
@@ -462,14 +403,18 @@ export const PermissionsDialog = ({
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="all">All Roles</SelectItem>
-                    <SelectItem value="owner">Owner</SelectItem>
-                    <SelectItem value="manager">Manager</SelectItem>
-                    <SelectItem value="writer">Writer</SelectItem>
-                    <SelectItem value="reader">Reader</SelectItem>
-                    {type === "item" && (
+                    {type === "container" ? (
                       <>
-                        <SelectItem value="write">Write</SelectItem>
+                        <SelectItem value="owner">Owner</SelectItem>
+                        <SelectItem value="manager">Manager</SelectItem>
+                        <SelectItem value="writer">Writer</SelectItem>
+                        <SelectItem value="reader">Reader</SelectItem>
+                      </>
+                    ) : (
+                      <>
                         <SelectItem value="read">Read</SelectItem>
+                        <SelectItem value="write">Write</SelectItem>
+                        <SelectItem value="owner">Owner</SelectItem>
                       </>
                     )}
                   </SelectContent>
@@ -733,9 +678,9 @@ export const PermissionsDialog = ({
 
               {/* Message for users without permission management rights */}
               {!canManagePermissions() && (
-                <div className="border rounded-lg p-4 text-center">
-                  <p className="text-sm text-muted-foreground">
-                    You need Owner or Manager role to manage permissions.
+                <div className="border rounded-lg p-4 bg-muted/30">
+                  <p className="text-sm text-muted-foreground text-center">
+                    <strong>View-only mode:</strong> You can see who has access, but only Manager and Owner roles can add or remove members.
                   </p>
                 </div>
               )}

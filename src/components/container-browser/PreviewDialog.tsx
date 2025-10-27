@@ -1,5 +1,6 @@
 import { DriveItem } from "@/services/graphApi";
-import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { VisuallyHidden } from "@/components/ui/visually-hidden";
 import { Button } from "@/components/ui/button";
 import { Download } from "lucide-react";
 import { Icon } from "@fluentui/react/lib/Icon";
@@ -37,6 +38,9 @@ export const PreviewDialog = ({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-7xl h-[90vh] flex flex-col p-0">
+        <VisuallyHidden>
+          <DialogTitle>Preview: {item.name}</DialogTitle>
+        </VisuallyHidden>
         <div className="flex items-center justify-between p-6 pb-4 border-b">
           <div>
             <div className="flex items-center gap-2 mb-1">
