@@ -16,10 +16,14 @@ dist-ssr
 coverage
 *.lcov
 
-# Playwright test results
+# Test folders and configs
+e2e/
 test-results/
 playwright-report/
 playwright/.cache/
+playwright.config.ts
+vitest.config.ts
+components.json
 
 # Environment variables
 .env

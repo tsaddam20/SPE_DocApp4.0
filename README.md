@@ -129,15 +129,13 @@ src/
 
 ## Available Scripts
 
-### Development
 ```bash
+# Development
 npm run dev              # Start development server (http://localhost:8080)
 npm run lint             # Run ESLint
 npm run preview          # Preview production build
-```
 
-### Production
-```bash
+# Production
 npm run build            # Build for production
 npm run build:dev        # Build in development mode
 ```
