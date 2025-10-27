@@ -136,17 +136,6 @@ npm run lint             # Run ESLint
 npm run preview          # Preview production build
 ```
 
-### Testing
-```bash
-npm test                 # Run unit tests
-npm run test:ui          # Run unit tests with UI
-npm run test:coverage    # Run tests with coverage report
-npm run test:e2e         # Run E2E tests with Playwright
-npm run test:e2e:ui      # Run E2E tests with Playwright UI
-npm run test:e2e:debug   # Debug E2E tests
-npm run test:e2e:report  # View E2E test report
-```
-
 ### Production
 ```bash
 npm run build            # Build for production
@@ -159,28 +148,6 @@ Your Azure AD App needs these Microsoft Graph API permissions:
 - `FileStorageContainer.Selected` (Delegated) - Required for all SharePoint Embedded operations including containers, files, folders, and permissions
 
 **Note:** Admin consent is required for this permission.
-
-## Production Deployment
-
-For comprehensive production deployment guide including:
-- Pre-deployment checklist
-- Azure Static Web Apps deployment
-- Monitoring setup with Application Insights
-- Security best practices
-- Performance optimization
-- Troubleshooting
-
-**See [README_PROD.md](./README_PROD.md) for complete production deployment guide.**
-
-### Quick Build
-
-```bash
-# Create optimized build
-npm run build
-
-# Output will be in /dist folder
-# Deploy /dist to any static hosting service
-```
 
 ## Common Issues
 
