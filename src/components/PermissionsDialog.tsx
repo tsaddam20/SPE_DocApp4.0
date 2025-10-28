@@ -352,7 +352,7 @@ export const PermissionsDialog = ({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-3xl max-h-[80vh] overflow-y-auto">
+      <DialogContent className="max-w-[95vw] sm:max-w-3xl max-h-[80vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{canManagePermissions() ? "Manage Permissions" : "View Members"}</DialogTitle>
           <DialogDescription asChild>
@@ -455,7 +455,7 @@ export const PermissionsDialog = ({
               </div>
 
               {/* Permissions List */}
-              <div className="border rounded-lg">
+              <div className="border rounded-lg overflow-x-auto">
                 <Table>
                   <TableHeader>
                     <TableRow>
@@ -697,7 +697,7 @@ export const PermissionsDialog = ({
 
       {/* Edit Permission Dialog */}
       <Dialog open={!!editingPermission} onOpenChange={(open) => !open && setEditingPermission(null)}>
-        <DialogContent>
+        <DialogContent className="max-w-[95vw] sm:max-w-md">
           <DialogHeader>
             <DialogTitle>Edit Permission</DialogTitle>
             <DialogDescription>
