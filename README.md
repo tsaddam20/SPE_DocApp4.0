@@ -4,18 +4,16 @@ A modern document management application built with SharePoint Embedded for secu
 
 ## Tech Stack
 
-### Frontend
+### Frontend (React SPA)
 - **React** 18.3.1 with TypeScript
-- **Vite** - Build tool
+- **Vite** 6.4.1 - Build tool and dev server
+- **React Router** - Client-side routing
 - **Tailwind CSS** + **Radix UI** - Styling and components
 - **TanStack Query** - Data fetching and caching
 
-### Backend/API
+### External APIs
 - **Microsoft Graph API** - SharePoint Embedded operations
-- **Azure AD** - Authentication and authorization
-
-### Authentication
-- **MSAL.js** 4.x - Microsoft Authentication Library
+- **Azure AD / MSAL.js** 4.x - Authentication and authorization
 - **OAuth 2.0 PKCE** flow (no client secrets needed)
 
 ## Quick Start
@@ -44,10 +42,16 @@ npm run dev
 Create a `.env` file in the root directory:
 
 ```env
+# Required
 VITE_CLIENT_ID=your-azure-app-client-id
 VITE_TENANT_ID=your-microsoft-365-tenant-id
 VITE_CONTAINER_TYPE_ID=your-container-type-id
+
+# Optional (for production monitoring)
+VITE_APPINSIGHTS_CONNECTION_STRING=your-application-insights-connection-string
 ```
+
+See `.env.example` for detailed configuration instructions.
 
 ## Project Structure
 
@@ -89,10 +93,13 @@ src/
 │   ├── useFileSearch.ts             # File search functionality
 │   ├── useFileOperations.ts         # File operation handlers
 │   ├── useContainerNavigation.ts    # Container navigation
+│   ├── useContainerRole.ts          # RBAC role management
+│   ├── useGraphApi.ts               # Graph API client hook
 │   ├── use-toast.ts                 # Toast notifications
 │   └── use-mobile.tsx               # Mobile detection
 │
 ├── lib/
+│   ├── errorHandler.ts              # Error handling utilities
 │   ├── logger.ts                    # Centralized logging
 │   ├── utils.ts                     # Utility functions
 │   └── fileUtils.ts                 # File-specific utilities
